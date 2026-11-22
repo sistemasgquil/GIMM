@@ -21,7 +21,17 @@ from .models import (
     Producto,
     MovimientoInventario,
 )
+from datetime import date
+from decimal import Decimal
 
+from django.db.models import Sum, Count
+from django.template.loader import render_to_string
+from openpyxl import Workbook
+from openpyxl.styles import Font, PatternFill, Alignment
+from django.utils import timezone
+from openpyxl import Workbook
+from openpyxl.styles import Font, PatternFill, Alignment
+from weasyprint import HTML
 
 logger = logging.getLogger(__name__)
 
@@ -1400,3 +1410,761 @@ class ReporteUsuariosAPIView(APIView):
                 'mensaje': 'Error al generar el reporte de usuarios.'
 
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+# ==========================================================
+# REPORTE DE COBROS
+# ==========================================================
+
+@login_required
+def reporte_cobros(request):
+    anio_actual = date.today().year
+
+    # -----------------------------
+    # 1. FILTROS
+    # -----------------------------
+    try:
+        anio = int(request.GET.get('anio', anio_actual))
+        if anio < 2000 or anio > 2100:
+            anio = anio_actual
+    except (ValueError, TypeError):
+        anio = anio_actual
+
+    nombres_meses = [
+        'Enero', 'Febrero', 'Marzo', 'Abril',
+        'Mayo', 'Junio', 'Julio', 'Agosto',
+        'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'
+    ]
+
+    # Si no se selecciona ningún mes, se consideran todos.
+    meses_recibidos = request.GET.getlist('meses')
+    meses_seleccionados = []
+
+    for valor in meses_recibidos:
+        try:
+            numero = int(valor)
+            if 1 <= numero <= 12 and numero not in meses_seleccionados:
+                meses_seleccionados.append(numero)
+        except (ValueError, TypeError):
+            continue
+
+    meses_seleccionados.sort()
+
+    # -----------------------------
+    # 2. CONSULTA BASE
+    # -----------------------------
+    cobros = Cobro.objects.select_related('socio').filter(
+        fecha_cobro__year=anio
+    )
+
+    if meses_seleccionados:
+        cobros = cobros.filter(
+            fecha_cobro__month__in=meses_seleccionados
+        )
+
+    # Filtro por socio
+    socio_id = request.GET.get('socio', '').strip()
+    socio_seleccionado = None
+
+    if socio_id:
+        try:
+            socio_id = int(socio_id)
+            socio_seleccionado = Socio.objects.filter(
+                id=socio_id
+            ).first()
+
+            if socio_seleccionado:
+                cobros = cobros.filter(socio_id=socio_id)
+            else:
+                socio_id = ''
+        except (ValueError, TypeError):
+            socio_id = ''
+
+    # Filtros por monto
+    monto_minimo_texto = request.GET.get('monto_minimo', '').strip()
+    monto_maximo_texto = request.GET.get('monto_maximo', '').strip()
+
+    monto_minimo = None
+    monto_maximo = None
+    error_filtro = ''
+
+    try:
+        if monto_minimo_texto:
+            monto_minimo = Decimal(monto_minimo_texto)
+            if not monto_minimo.is_finite() or monto_minimo < 0:
+                raise InvalidOperation
+    except (InvalidOperation, ValueError):
+        monto_minimo = None
+        monto_minimo_texto = ''
+        error_filtro = 'El monto mínimo no es válido.'
+
+    try:
+        if monto_maximo_texto:
+            monto_maximo = Decimal(monto_maximo_texto)
+            if not monto_maximo.is_finite() or monto_maximo < 0:
+                raise InvalidOperation
+    except (InvalidOperation, ValueError):
+        monto_maximo = None
+        monto_maximo_texto = ''
+        error_filtro = 'El monto máximo no es válido.'
+
+    if monto_minimo is not None and monto_maximo is not None:
+        if monto_minimo > monto_maximo:
+            monto_minimo = None
+            monto_maximo = None
+            monto_minimo_texto = ''
+            monto_maximo_texto = ''
+            error_filtro = 'El monto mínimo no puede superar al máximo.'
+
+    if monto_minimo is not None:
+        cobros = cobros.filter(valor__gte=monto_minimo)
+
+    if monto_maximo is not None:
+        cobros = cobros.filter(valor__lte=monto_maximo)
+
+    # -----------------------------
+    # 3. RESUMEN DE COBROS
+    # -----------------------------
+    cobros_pagados = cobros.filter(estado='PAGADO')
+    cobros_pendientes = cobros.filter(estado='PENDIENTE')
+    cobros_anulados = cobros.filter(estado='ANULADO')
+
+    total_recaudado = (
+        cobros_pagados.aggregate(total=Sum('valor'))['total']
+        or Decimal('0.00')
+    )
+
+    total_pendiente = (
+        cobros_pendientes.aggregate(total=Sum('valor'))['total']
+        or Decimal('0.00')
+    )
+
+    total_anulado = (
+        cobros_anulados.aggregate(total=Sum('valor'))['total']
+        or Decimal('0.00')
+    )
+
+    cantidad_pagados = cobros_pagados.count()
+    cantidad_pendientes = cobros_pendientes.count()
+    cantidad_anulados = cobros_anulados.count()
+
+    socios_pagadores = cobros_pagados.values(
+        'socio_id'
+    ).distinct().count()
+
+    cantidad_total = cobros.count()
+
+    # -----------------------------
+    # 4. RECAUDACIÓN MENSUAL
+    # -----------------------------
+    recaudacion_mensual = [
+        {
+            'numero': numero,
+            'nombre': nombre,
+            'total': Decimal('0.00'),
+            'porcentaje': 0
+        }
+        for numero, nombre in enumerate(nombres_meses, start=1)
+    ]
+
+    datos_mensuales = (
+        cobros_pagados
+        .values('fecha_cobro__month')
+        .annotate(total=Sum('valor'))
+        .order_by('fecha_cobro__month')
+    )
+
+    for dato in datos_mensuales:
+        numero_mes = dato['fecha_cobro__month']
+        recaudacion_mensual[numero_mes - 1]['total'] = (
+            dato['total'] or Decimal('0.00')
+        )
+
+    mayor_recaudacion = max(
+        (item['total'] for item in recaudacion_mensual),
+        default=Decimal('0.00')
+    )
+
+    for item in recaudacion_mensual:
+        if mayor_recaudacion > 0:
+            item['porcentaje'] = int(
+                item['total'] * 100 / mayor_recaudacion
+            )
+
+    # -----------------------------
+    # 5. MÉTODOS Y DETALLE
+    # -----------------------------
+    detalle_cobros = cobros.order_by('-fecha_cobro', '-id')
+
+    metodos_pago = (
+        cobros_pagados
+        .values('metodo_pago')
+        .annotate(
+            cantidad=Count('id'),
+            total=Sum('valor')
+        )
+        .order_by('metodo_pago')
+    )
+
+    socios = Socio.objects.all().order_by(
+        'apellidos', 'nombres'
+    )
+
+    anios = range(anio_actual - 5, anio_actual + 2)
+
+    meses_texto = [
+        nombres_meses[m - 1] for m in meses_seleccionados
+    ]
+
+    contexto = {
+        'anio': anio,
+        'anios': anios,
+        'meses_seleccionados': meses_seleccionados,
+        'meses_texto': meses_texto,
+        'nombres_meses': nombres_meses,
+        'socio_id': socio_id,
+        'socio_seleccionado': socio_seleccionado,
+        'socios': socios,
+
+        'monto_minimo': monto_minimo_texto,
+        'monto_maximo': monto_maximo_texto,
+        'error_filtro': error_filtro,
+
+        'total_recaudado': total_recaudado,
+        'total_pendiente': total_pendiente,
+        'total_anulado': total_anulado,
+
+        'cantidad_pagados': cantidad_pagados,
+        'cantidad_pendientes': cantidad_pendientes,
+        'cantidad_anulados': cantidad_anulados,
+        'cantidad_total': cantidad_total,
+        'socios_pagadores': socios_pagadores,
+
+        'recaudacion_mensual': recaudacion_mensual,
+        'metodos_pago': metodos_pago,
+        'detalle_cobros': detalle_cobros,
+    }
+
+    # -----------------------------
+    # 6. EXPORTAR PDF
+    # -----------------------------
+    formato = request.GET.get('formato', '')
+
+    if formato == 'pdf':
+        contexto['es_pdf'] = True
+
+        html = render_to_string(
+            'reportes/cobros.html',
+            contexto,
+            request=request
+        )
+
+        pdf = HTML(
+            string=html,
+            base_url=request.build_absolute_uri('/')
+        ).write_pdf()
+
+        respuesta = HttpResponse(
+            pdf,
+            content_type='application/pdf'
+        )
+        respuesta['Content-Disposition'] = (
+            f'attachment; filename="reporte_cobros_{anio}.pdf"'
+        )
+        return respuesta
+
+    # -----------------------------
+    # 7. EXPORTAR EXCEL
+    # -----------------------------
+    if formato == 'excel':
+        libro = Workbook()
+
+        hoja_resumen = libro.active
+        hoja_resumen.title = 'Resumen'
+
+        hoja_resumen.append(['REPORTE DE COBROS GIMM'])
+        hoja_resumen.append(['Año', anio])
+        hoja_resumen.append([
+            'Meses',
+            ', '.join(meses_texto) if meses_texto else 'Todos'
+        ])
+        hoja_resumen.append([
+            'Socio',
+            str(socio_seleccionado) if socio_seleccionado else 'Todos'
+        ])
+        hoja_resumen.append(['Monto mínimo', monto_minimo_texto or 'Sin límite'])
+        hoja_resumen.append(['Monto máximo', monto_maximo_texto or 'Sin límite'])
+        hoja_resumen.append([])
+        hoja_resumen.append(['Concepto', 'Cantidad / Valor'])
+        hoja_resumen.append(['Total recaudado', float(total_recaudado)])
+        hoja_resumen.append(['Total pendiente', float(total_pendiente)])
+        hoja_resumen.append(['Total anulado', float(total_anulado)])
+        hoja_resumen.append(['Cobros pagados', cantidad_pagados])
+        hoja_resumen.append(['Cobros pendientes', cantidad_pendientes])
+        hoja_resumen.append(['Cobros anulados', cantidad_anulados])
+        hoja_resumen.append(['Total de cobros', cantidad_total])
+        hoja_resumen.append(['Socios que pagaron', socios_pagadores])
+
+        hoja_detalle = libro.create_sheet('Detalle de cobros')
+
+        hoja_detalle.append([
+            'Fecha',
+            'Socio',
+            'Cédula',
+            'Concepto',
+            'Método de pago',
+            'Valor',
+            'Estado',
+            'Fecha de vencimiento',
+            'Observación'
+        ])
+
+        for cobro in detalle_cobros:
+            hoja_detalle.append([
+                cobro.fecha_cobro,
+                f'{cobro.socio.apellidos} {cobro.socio.nombres}',
+                cobro.socio.cedula,
+                cobro.concepto,
+                cobro.get_metodo_pago_display(),
+                float(cobro.valor),
+                cobro.get_estado_display(),
+                cobro.fecha_vencimiento,
+                cobro.observacion
+            ])
+
+        # Formato de encabezados
+        for hoja in [hoja_resumen, hoja_detalle]:
+            for celda in hoja[1]:
+                celda.font = Font(bold=True, color='FFFFFF')
+                celda.fill = PatternFill(
+                    fill_type='solid',
+                    fgColor='1F4E78'
+                )
+                celda.alignment = Alignment(horizontal='center')
+
+        # Formato de importes
+        for fila in range(2, hoja_detalle.max_row + 1):
+            hoja_detalle.cell(fila, 6).number_format = '$#,##0.00'
+
+        for fila in range(2, hoja_resumen.max_row + 1):
+            if hoja_resumen.cell(fila, 1).value in [
+                'Total recaudado',
+                'Total pendiente',
+                'Total anulado'
+            ]:
+                hoja_resumen.cell(fila, 2).number_format = '$#,##0.00'
+
+        # Ancho de columnas
+        anchos = [15, 30, 15, 30, 20, 15, 15, 20, 35]
+
+        for numero, ancho in enumerate(anchos, start=1):
+            hoja_detalle.column_dimensions[
+                chr(64 + numero)
+            ].width = ancho
+
+        hoja_resumen.column_dimensions['A'].width = 28
+        hoja_resumen.column_dimensions['B'].width = 35
+
+        respuesta = HttpResponse(
+            content_type=(
+                'application/vnd.openxmlformats-officedocument.'
+                'spreadsheetml.sheet'
+            )
+        )
+
+        respuesta['Content-Disposition'] = (
+            f'attachment; filename="reporte_cobros_{anio}.xlsx"'
+        )
+
+        libro.save(respuesta)
+        return respuesta
+
+    return render(
+        request,
+        'reportes/cobros.html',
+        contexto
+    )
+
+# ==========================================================
+# REPORTES - SOCIOS
+# ==========================================================
+
+@login_required
+def reporte_socios(request):
+
+    # ------------------------------------------------------
+    # 1. FILTROS
+    # ------------------------------------------------------
+
+    buscar = request.GET.get('buscar', '').strip()
+    estado = request.GET.get('estado', '').strip()
+    anio_texto = request.GET.get('anio', '').strip()
+
+    anio = None
+
+    if anio_texto:
+        try:
+            anio = int(anio_texto)
+
+            if anio < 1900 or anio > date.today().year:
+                anio = None
+
+        except (ValueError, TypeError):
+            anio = None
+
+    nombres_meses = [
+        'Enero', 'Febrero', 'Marzo', 'Abril',
+        'Mayo', 'Junio', 'Julio', 'Agosto',
+        'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'
+    ]
+
+    meses_recibidos = request.GET.getlist('meses')
+    meses_seleccionados = []
+
+    for valor in meses_recibidos:
+        try:
+            numero = int(valor)
+
+            if 1 <= numero <= 12 and numero not in meses_seleccionados:
+                meses_seleccionados.append(numero)
+
+        except (ValueError, TypeError):
+            continue
+
+    meses_seleccionados.sort()
+
+    # ------------------------------------------------------
+    # 2. CONSULTA BASE
+    # ------------------------------------------------------
+
+    socios = Socio.objects.all()
+
+    # Buscar por nombres, apellidos o cédula
+
+    if buscar:
+        socios = socios.filter(
+            Q(nombres__icontains=buscar)
+            | Q(apellidos__icontains=buscar)
+            | Q(cedula__icontains=buscar)
+        )
+
+    # Filtrar por estado
+
+    if estado == 'activos':
+        socios = socios.filter(activo=True)
+
+    elif estado == 'inactivos':
+        socios = socios.filter(activo=False)
+
+    else:
+        estado = ''
+
+    # Filtrar por año de registro
+
+    if anio:
+        socios = socios.filter(
+            fecha_registro__year=anio
+        )
+
+    # Filtrar por meses
+
+    if meses_seleccionados:
+        socios = socios.filter(
+            fecha_registro__month__in=meses_seleccionados
+        )
+
+    socios = socios.order_by(
+        'apellidos',
+        'nombres'
+    )
+
+    # ------------------------------------------------------
+    # 3. DETALLE Y EDAD
+    # ------------------------------------------------------
+
+    detalle_socios = list(socios)
+
+    hoy = date.today()
+
+    for socio in detalle_socios:
+
+        socio.edad = None
+
+        if socio.fecha_nacimiento:
+
+            socio.edad = (
+                hoy.year - socio.fecha_nacimiento.year
+                - (
+                    (hoy.month, hoy.day)
+                    <
+                    (
+                        socio.fecha_nacimiento.month,
+                        socio.fecha_nacimiento.day
+                    )
+                )
+            )
+
+    # ------------------------------------------------------
+    # 4. RESUMEN GENERAL
+    # ------------------------------------------------------
+
+    total_socios = len(detalle_socios)
+
+    total_activos = sum(
+        1 for socio in detalle_socios
+        if socio.activo
+    )
+
+    total_inactivos = sum(
+        1 for socio in detalle_socios
+        if not socio.activo
+    )
+
+    porcentaje_activos = (
+        round(total_activos * 100 / total_socios, 1)
+        if total_socios > 0 else 0
+    )
+
+    # ------------------------------------------------------
+    # 5. AÑOS DISPONIBLES
+    # ------------------------------------------------------
+
+    fechas_registro = Socio.objects.dates(
+        'fecha_registro',
+        'year',
+        order='DESC'
+    )
+
+    anios = [fecha.year for fecha in fechas_registro]
+
+    anio_actual = hoy.year
+
+    if anio_actual not in anios:
+        anios.insert(0, anio_actual)
+
+    # ------------------------------------------------------
+    # 6. CONTEXTO
+    # ------------------------------------------------------
+
+    contexto = {
+        'detalle_socios': detalle_socios,
+
+        'buscar': buscar,
+        'estado': estado,
+        'anio': anio or '',
+        'anios': anios,
+
+        'meses_seleccionados': meses_seleccionados,
+        'nombres_meses': nombres_meses,
+
+        'total_socios': total_socios,
+        'total_activos': total_activos,
+        'total_inactivos': total_inactivos,
+        'porcentaje_activos': porcentaje_activos,
+
+        'es_pdf': False,
+    }
+
+    formato = request.GET.get('formato', '')
+
+    # ------------------------------------------------------
+    # 7. EXPORTAR PDF
+    # ------------------------------------------------------
+
+    if formato == 'pdf':
+
+        contexto['es_pdf'] = True
+
+        html = render_to_string(
+            'reportes/socios.html',
+            contexto,
+            request=request
+        )
+
+        pdf = HTML(
+            string=html,
+            base_url=request.build_absolute_uri('/')
+        ).write_pdf()
+
+        respuesta = HttpResponse(
+            pdf,
+            content_type='application/pdf'
+        )
+
+        respuesta['Content-Disposition'] = (
+            'attachment; filename="reporte_socios.pdf"'
+        )
+
+        return respuesta
+
+    # ------------------------------------------------------
+    # 8. EXPORTAR EXCEL
+    # ------------------------------------------------------
+
+    if formato == 'excel':
+
+        libro = Workbook()
+
+        # Hoja de resumen
+
+        hoja = libro.active
+        hoja.title = 'Resumen'
+
+        hoja.append(['REPORTE DE SOCIOS GIMM'])
+        hoja.append([])
+        hoja.append(['INDICADOR', 'RESULTADO'])
+
+        hoja.append(['Total de socios', total_socios])
+        hoja.append(['Socios activos', total_activos])
+        hoja.append(['Socios inactivos', total_inactivos])
+
+        hoja.append([
+            'Porcentaje de activos',
+            f'{porcentaje_activos}%'
+        ])
+
+        hoja.append([])
+        hoja.append(['FILTROS APLICADOS'])
+
+        hoja.append([
+            'Búsqueda',
+            buscar or 'Todos'
+        ])
+
+        hoja.append([
+            'Estado',
+            estado.capitalize() if estado else 'Todos'
+        ])
+
+        hoja.append([
+            'Año',
+            anio or 'Todos'
+        ])
+
+        hoja.append([
+            'Meses',
+            ', '.join(
+                nombres_meses[m - 1]
+                for m in meses_seleccionados
+            ) if meses_seleccionados else 'Todos'
+        ])
+
+        # Formato del resumen
+
+        for celda in hoja[1]:
+            celda.font = Font(
+                bold=True,
+                size=14
+            )
+
+        for celda in hoja[3]:
+            celda.font = Font(
+                bold=True,
+                color='FFFFFF'
+            )
+
+            celda.fill = PatternFill(
+                fill_type='solid',
+                fgColor='2563EB'
+            )
+
+        hoja.column_dimensions['A'].width = 35
+        hoja.column_dimensions['B'].width = 30
+
+        # --------------------------------------------------
+        # HOJA DETALLE DE SOCIOS
+        # --------------------------------------------------
+
+        detalle = libro.create_sheet(
+            'Detalle de socios'
+        )
+
+        detalle.append([
+            'N.º',
+            'Cédula',
+            'Nombres',
+            'Apellidos',
+            'Teléfono',
+            'Correo',
+            'Fecha de nacimiento',
+            'Edad',
+            'Fecha de registro',
+            'Estado'
+        ])
+
+        for celda in detalle[1]:
+
+            celda.font = Font(
+                bold=True,
+                color='FFFFFF'
+            )
+
+            celda.fill = PatternFill(
+                fill_type='solid',
+                fgColor='2563EB'
+            )
+
+            celda.alignment = Alignment(
+                horizontal='center'
+            )
+
+        for numero, socio in enumerate(detalle_socios, start=1):
+
+            detalle.append([
+                numero,
+                socio.cedula,
+                socio.nombres,
+                socio.apellidos,
+                socio.telefono,
+                socio.email or '',
+                socio.fecha_nacimiento,
+                socio.edad if socio.edad is not None else '',
+                socio.fecha_registro,
+                'Activo' if socio.activo else 'Inactivo'
+            ])
+
+        # Ancho de columnas
+
+        anchos = [
+            8, 15, 22, 22, 16,
+            30, 20, 10, 20, 15
+        ]
+
+        for numero, ancho in enumerate(anchos, start=1):
+
+            letra = detalle.cell(
+                row=1,
+                column=numero
+            ).column_letter
+
+            detalle.column_dimensions[letra].width = ancho
+
+        detalle.freeze_panes = 'A2'
+        detalle.auto_filter.ref = detalle.dimensions
+
+        # --------------------------------------------------
+        # RESPUESTA EXCEL
+        # --------------------------------------------------
+
+        respuesta = HttpResponse(
+            content_type=(
+                'application/vnd.openxmlformats-officedocument.'
+                'spreadsheetml.sheet'
+            )
+        )
+
+        respuesta['Content-Disposition'] = (
+            'attachment; filename="reporte_socios.xlsx"'
+        )
+
+        libro.save(respuesta)
+
+        return respuesta
+
+    # ------------------------------------------------------
+    # 9. MOSTRAR REPORTE
+    # ------------------------------------------------------
+
+    return render(
+        request,
+        'reportes/socios.html',
+        contexto
+    )

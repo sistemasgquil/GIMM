@@ -1,4 +1,6 @@
-# Configuración de URLs del proyecto GIMM
+# LINEA DE CODIGO PARA SQLLITE APLICACION DE ESCRITORIO.
+from django.views.generic import RedirectView
+# Configuración de URLs del proyecto GIMM eb y movil NOVIEMBRE 2026
 
 from django.contrib import admin
 from django.urls import path, include
@@ -31,10 +33,14 @@ from accounts.views import (
     cambiar_estado_producto,
     lista_movimientos,
     reporte_usuarios,
+    reporte_cobros,
+    reporte_socios,
 )
 
 urlpatterns = [
-
+    
+     # Página principal de GIMM
+    path('', RedirectView.as_view(url='/socios/', permanent=False)),
     # Administración
     path('admin/', admin.site.urls),
 
@@ -78,11 +84,15 @@ urlpatterns = [
 
     # Reportes
     path('reportes/usuarios/', reporte_usuarios, name='reporte_usuarios'),
-
-    # API REST para Flutter
+    path('reportes/cobros/', reporte_cobros, name='reporte_cobros'),
+    path(
+        'reportes/socios/',
+        reporte_socios,
+        name='reporte_socios'
+        ),
+    # API REST para Flutter lineas de código para la API REST- MOVIL
     path('api/', include('accounts.api_urls')),
     path('api/token/', obtain_auth_token, name='api_token'),
-    #Nuevas lineas de código para la API REST- MOVIL
-    path('api/', include('accounts.api_urls')),
-    path('api/token/', obtain_auth_token, name='api_token'),
+     
 ]
+

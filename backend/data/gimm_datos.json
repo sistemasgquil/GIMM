@@ -1,0 +1,453 @@
+[
+{
+  "model": "accounts.socio",
+  "pk": 1,
+  "fields": {
+    "nombres": "andreu",
+    "apellidos": "cueva",
+    "cedula": "092210208",
+    "telefono": "2345678",
+    "email": "anda105@hotmail.com",
+    "fecha_nacimiento": "2001-03-12",
+    "fecha_registro": "2026-09-29",
+    "activo": true
+  }
+},
+{
+  "model": "accounts.socio",
+  "pk": 2,
+  "fields": {
+    "nombres": "Julio",
+    "apellidos": "Patino",
+    "cedula": "0922222112",
+    "telefono": "098210209",
+    "email": "natan45@hotmail.com",
+    "fecha_nacimiento": "1999-03-12",
+    "fecha_registro": "2026-09-29",
+    "activo": true
+  }
+},
+{
+  "model": "accounts.socio",
+  "pk": 35,
+  "fields": {
+    "nombres": "Roberto",
+    "apellidos": "la piedra",
+    "cedula": "0932123456",
+    "telefono": "096111111",
+    "email": "anda107@hotmail.com",
+    "fecha_nacimiento": "2001-02-25",
+    "fecha_registro": "2026-10-30",
+    "activo": true
+  }
+},
+{
+  "model": "accounts.socio",
+  "pk": 36,
+  "fields": {
+    "nombres": "Araceli",
+    "apellidos": "Moreira",
+    "cedula": "0922102091",
+    "telefono": "0964074431",
+    "email": "labebe@hotmail.com",
+    "fecha_nacimiento": null,
+    "fecha_registro": "2026-11-10",
+    "activo": true
+  }
+},
+{
+  "model": "accounts.cobro",
+  "pk": 1,
+  "fields": {
+    "socio": 1,
+    "concepto": "plan A",
+    "fecha_cobro": "2026-10-01",
+    "fecha_vencimiento": "2026-11-29",
+    "valor": "50.00",
+    "metodo_pago": "TRANSFERENCIA",
+    "estado": "PAGADO",
+    "observacion": "ticket de pago 435678"
+  }
+},
+{
+  "model": "accounts.cobro",
+  "pk": 2,
+  "fields": {
+    "socio": 35,
+    "concepto": "pago noviembre",
+    "fecha_cobro": "2026-11-07",
+    "fecha_vencimiento": null,
+    "valor": "60.00",
+    "metodo_pago": "TARJETA",
+    "estado": "PAGADO",
+    "observacion": "medio"
+  }
+},
+{
+  "model": "accounts.cobro",
+  "pk": 3,
+  "fields": {
+    "socio": 1,
+    "concepto": "pago dic",
+    "fecha_cobro": "2026-11-07",
+    "fecha_vencimiento": null,
+    "valor": "65.00",
+    "metodo_pago": "EFECTIVO",
+    "estado": "PAGADO",
+    "observacion": "todo ok sábado"
+  }
+},
+{
+  "model": "accounts.cobro",
+  "pk": 4,
+  "fields": {
+    "socio": 2,
+    "concepto": "pagonov",
+    "fecha_cobro": "2026-11-09",
+    "fecha_vencimiento": null,
+    "valor": "50.00",
+    "metodo_pago": "EFECTIVO",
+    "estado": "PAGADO",
+    "observacion": "test"
+  }
+},
+{
+  "model": "accounts.cobro",
+  "pk": 5,
+  "fields": {
+    "socio": 2,
+    "concepto": "cobro  enero",
+    "fecha_cobro": "2026-11-10",
+    "fecha_vencimiento": null,
+    "valor": "55.00",
+    "metodo_pago": "EFECTIVO",
+    "estado": "PAGADO",
+    "observacion": "test2"
+  }
+},
+{
+  "model": "accounts.cobro",
+  "pk": 6,
+  "fields": {
+    "socio": 35,
+    "concepto": "PAGO DEL MES DE ENERO",
+    "fecha_cobro": "2026-11-10",
+    "fecha_vencimiento": "2027-01-31",
+    "valor": "50.00",
+    "metodo_pago": "TRANSFERENCIA",
+    "estado": "PAGADO",
+    "observacion": "NUM TRASFE B.pichincha 322450 $50"
+  }
+},
+{
+  "model": "accounts.tipoarticulo",
+  "pk": 1,
+  "fields": {
+    "nombre": "Bebidas hidrantantes",
+    "descripcion": "hidratante",
+    "activo": true
+  }
+},
+{
+  "model": "accounts.tipoarticulo",
+  "pk": 2,
+  "fields": {
+    "nombre": "Cosmeticos",
+    "descripcion": "todo tipo de cosmeticos",
+    "activo": true
+  }
+},
+{
+  "model": "accounts.tipoarticulo",
+  "pk": 3,
+  "fields": {
+    "nombre": "Carnes",
+    "descripcion": "varios",
+    "activo": true
+  }
+},
+{
+  "model": "accounts.tipoarticulo",
+  "pk": 4,
+  "fields": {
+    "nombre": "celulares",
+    "descripcion": "infinix, nokia",
+    "activo": true
+  }
+},
+{
+  "model": "accounts.tipoarticulo",
+  "pk": 5,
+  "fields": {
+    "nombre": "bebidas energizantes",
+    "descripcion": "solo energizantes",
+    "activo": true
+  }
+},
+{
+  "model": "accounts.tipoarticulo",
+  "pk": 6,
+  "fields": {
+    "nombre": "Bebidas con Alcohol",
+    "descripcion": "solo alcohol",
+    "activo": true
+  }
+},
+{
+  "model": "accounts.tipoarticulo",
+  "pk": 7,
+  "fields": {
+    "nombre": "Aumento de Musculos",
+    "descripcion": "polvo para aumento de musculos",
+    "activo": true
+  }
+},
+{
+  "model": "accounts.tipoarticulo",
+  "pk": 8,
+  "fields": {
+    "nombre": "membresias",
+    "descripcion": "membresias varias",
+    "activo": true
+  }
+},
+{
+  "model": "accounts.categoriaarticulo",
+  "pk": 1,
+  "fields": {
+    "nombre": "Bebidas",
+    "tipo": 1,
+    "descripcion": "Bebidas hidratantes",
+    "activo": true
+  }
+},
+{
+  "model": "accounts.categoriaarticulo",
+  "pk": 2,
+  "fields": {
+    "nombre": "Cervezas",
+    "tipo": 6,
+    "descripcion": "Cervezas y alcohol",
+    "activo": true
+  }
+},
+{
+  "model": "accounts.categoriaarticulo",
+  "pk": 3,
+  "fields": {
+    "nombre": "Carnes",
+    "tipo": 3,
+    "descripcion": "blanca y res",
+    "activo": true
+  }
+},
+{
+  "model": "accounts.categoriaarticulo",
+  "pk": 4,
+  "fields": {
+    "nombre": "Musculacion",
+    "tipo": 8,
+    "descripcion": "uso para membresias de cobros",
+    "activo": true
+  }
+},
+{
+  "model": "accounts.producto",
+  "pk": 1,
+  "fields": {
+    "codigo": "C001",
+    "nombre": "Carnes",
+    "tipo": 3,
+    "categoria": 3,
+    "descripcion": "test1",
+    "proveedor": "CyC",
+    "precio_compra": "1.50",
+    "precio_venta": "1.65",
+    "stock": "4.00",
+    "stock_minimo": "250.00",
+    "unidad_medida": "UNIDAD",
+    "fecha_registro": "2026-10-19T17:25:20.547Z",
+    "activo": true
+  }
+},
+{
+  "model": "accounts.producto",
+  "pk": 2,
+  "fields": {
+    "codigo": "c002",
+    "nombre": "Polvo aumento de Musculos",
+    "tipo": 7,
+    "categoria": 4,
+    "descripcion": "na",
+    "proveedor": "jose de la gasca",
+    "precio_compra": "20.00",
+    "precio_venta": "30.00",
+    "stock": "7.00",
+    "stock_minimo": "5.00",
+    "unidad_medida": "PAQUETE",
+    "fecha_registro": "2026-10-28T12:49:29.801Z",
+    "activo": true
+  }
+},
+{
+  "model": "accounts.producto",
+  "pk": 3,
+  "fields": {
+    "codigo": "c100",
+    "nombre": "MEMBRESIA Bàsica",
+    "tipo": 8,
+    "categoria": 4,
+    "descripcion": "",
+    "proveedor": "a",
+    "precio_compra": "20.00",
+    "precio_venta": "35.00",
+    "stock": "0.00",
+    "stock_minimo": "0.00",
+    "unidad_medida": "UNIDAD",
+    "fecha_registro": "2026-10-31T20:52:15.374Z",
+    "activo": true
+  }
+},
+{
+  "model": "accounts.producto",
+  "pk": 4,
+  "fields": {
+    "codigo": "c003",
+    "nombre": "Batidos proteinas",
+    "tipo": 1,
+    "categoria": 1,
+    "descripcion": "ninguna polvos mágicos y demas",
+    "proveedor": "Martha Julia",
+    "precio_compra": "1.00",
+    "precio_venta": "2.26",
+    "stock": "5.00",
+    "stock_minimo": "5.00",
+    "unidad_medida": "UNIDAD",
+    "fecha_registro": "2026-10-31T21:15:38.050Z",
+    "activo": true
+  }
+},
+{
+  "model": "auth.user",
+  "fields": {
+    "password": "pbkdf2_sha256$1500000$Y5Z4nWZdyMJv87J9qBztF7$u/PblUc6ptZWerW4t7CvefOkijoa21ushI0/7O3j/bQ=",
+    "last_login": "2026-11-16T15:20:16.475Z",
+    "is_superuser": true,
+    "username": "admin",
+    "first_name": "",
+    "last_name": "",
+    "email": "sistemasgquil@gmail.com",
+    "is_staff": true,
+    "is_active": true,
+    "date_joined": "2026-09-17T17:17:07.783Z",
+    "groups": [],
+    "user_permissions": []
+  }
+},
+{
+  "model": "auth.user",
+  "fields": {
+    "password": "pbkdf2_sha256$1500000$4yJ36CJA6QpvTd410yMAyI$0+Bz4tkycnG0W1ruCjXWx+LD2/alVU4rOxfQrYV9XmY=",
+    "last_login": null,
+    "is_superuser": true,
+    "username": "administrador",
+    "first_name": "",
+    "last_name": "",
+    "email": "anda105@hotmail.com",
+    "is_staff": true,
+    "is_active": true,
+    "date_joined": "2026-09-17T17:21:21.100Z",
+    "groups": [],
+    "user_permissions": []
+  }
+},
+{
+  "model": "auth.user",
+  "fields": {
+    "password": "pbkdf2_sha256$1500000$XCnpXwVINtn1WrCctzmrKc$+6aTpz2zLyjG/RtQ2wuf94fSiWwPYRo5G8XM4xX46rY=",
+    "last_login": "2026-11-13T14:55:10.396Z",
+    "is_superuser": false,
+    "username": "axel",
+    "first_name": "",
+    "last_name": "",
+    "email": "",
+    "is_staff": false,
+    "is_active": true,
+    "date_joined": "2026-09-27T15:11:04.588Z",
+    "groups": [],
+    "user_permissions": []
+  }
+},
+{
+  "model": "accounts.profile",
+  "pk": 1,
+  "fields": {
+    "user": [
+      "admin"
+    ],
+    "phone": "",
+    "role": "ADMIN",
+    "active": true
+  }
+},
+{
+  "model": "accounts.movimientoinventario",
+  "pk": 1,
+  "fields": {
+    "producto": 1,
+    "tipo_movimiento": "ENTRADA",
+    "cantidad": "100.00",
+    "fecha": "2026-10-26T21:50:21.596Z",
+    "motivo": "test",
+    "observacion": "",
+    "usuario": [
+      "admin"
+    ]
+  }
+},
+{
+  "model": "accounts.movimientoinventario",
+  "pk": 2,
+  "fields": {
+    "producto": 1,
+    "tipo_movimiento": "ENTRADA",
+    "cantidad": "5.00",
+    "fecha": "2026-10-28T12:46:05.650Z",
+    "motivo": "5 kilos entrada en bodega",
+    "observacion": "carne magra para aumento de musculo",
+    "usuario": [
+      "admin"
+    ]
+  }
+},
+{
+  "model": "accounts.movimientoinventario",
+  "pk": 3,
+  "fields": {
+    "producto": 2,
+    "tipo_movimiento": "SALIDA",
+    "cantidad": "3.00",
+    "fecha": "2026-10-28T12:52:07.346Z",
+    "motivo": "venta",
+    "observacion": "3 tarros de polvo para musculos",
+    "usuario": [
+      "admin"
+    ]
+  }
+},
+{
+  "model": "accounts.movimientoinventario",
+  "pk": 4,
+  "fields": {
+    "producto": 1,
+    "tipo_movimiento": "AJUSTE",
+    "cantidad": "4.00",
+    "fecha": "2026-11-10T15:45:34.509Z",
+    "motivo": "correcion",
+    "observacion": "",
+    "usuario": [
+      "admin"
+    ]
+  }
+}
+]

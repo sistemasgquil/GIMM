@@ -1,8 +1,7 @@
-docker y directori virtual
 
-Ruta:: cd ~/proyectos/gimm/backend
-1.- Conectarse al docker ..................................
-
+1.- Conectarse al docker ...........................   docker y directori virtual.......
+Ruta:: 
+cd ~/proyectos/gimm/backend
 sudo systemctl status docker
 sudo systemctl daemon-reload
 sudo systemctl start docker
@@ -28,21 +27,27 @@ axelm@axel-satellitel45b:~/proyectos/gimm/backend$ source ../.venv/bin/activate
 cd ~/proyectos/gimm/backend
 source ../.venv/bin/activate
 python manage.py runserver 0.0.0.0:8000
+--------------------------------------------------------------------------------  Clave se queda ------------------------
+read -rsp "Introduce la contraseña de PostgreSQL: " DB_PASSWORD
+echo
+export DB_PASSWORD
 
+python manage.py shell -c "from django.db import connection; connection.ensure_connection(); print('CONEXIÓN POSTGRESQL CORRECTA')"
+________________________________________________________________________________________
 -------------------------------------------- GITHUB---------------------------------
 cd /home/axelm/proyectos/gimm
 source .venv/bin/activate
 git status
 git branch
 git switch main
-git switch -c desarrolloAC20261106
+git switch -c desarrolloAC20261110
 git add .
-git commit -m "Desarrollo GIMM: mejoras Django y preparacion API Flutter 2026-11-06Acueva"
-git push -u origin desarrolloAC20261106                                          --202601106 le cambie ojo al unir a la princicipal main, q todo este bien probar en el celular.
+git commit -m "Desarrollo GIMM: mejoras Django y preparacion API Flutter 2026-11-10Acueva"
+git push -u origin desarrolloAC20261110                                          --202601110 Subi un reporte user y modifique cobros para el celular.
 -- si se que todo esta ok, puedo unir mi rama a la principal:
 git switch main
 git pull origin main
-git merge desarrolloAC20261106
+git merge desarrolloAC20261110
 git push origin main
 
 -----------------------------------------------------------------------------------------
@@ -100,6 +105,10 @@ curl -X POST http://127.0.0.1:8000/api/token/ \
 -H "Content-Type: application/x-www-form-urlencoded" \
 -d "username=admin&password=Sysadm753"
 
+curl -i \
+  -H "Authorization: Token dc9eff6c2fef341cdc002c526f9d38dc9c2b9927" \
+  http://127.0.0.1:8000/api/reportes/usuarios/
+
 luego me pide user django: admin
 Clave:Sysadm7777777
 ip de mi celular test: http://192.168.1.104:8000/login/
@@ -110,3 +119,22 @@ cd ~/proyectos/gimm/mobile/gimm_app && find . -name "*.apk"
 cp build/app/outputs/flutter-apk/app-debug.apk ~/Desktop/GIMM.apk
 
 ruta:  cd ~/proyectos/gimm/mobile/gimm_app
+
+---------------------------------------------- .exe ------------------------------------------------------------------
+/home/axelm/proyectos/gimm/backend/dist/GIMM/
+3. ¿Qué necesitamos en Windows?
+python -m pip install -r requirements.txt
+
+Y finalmente:
+build_windows.bat
+
+El resultado inicial estará en:
+backend/
+└── dist/
+    └── GIMM/
+        └── GIMM.exe
+
+Importante: este es el primer empaquetado del backend. Todavía debemos adaptar y comprobar las rutas de SQLite, archivos multimedia, estáticos y dependencias de WeasyPrint antes de entregar un instalador definitivo al cliente.
+
+Mi siguiente paso será preparar el instalador GIMM_Setup.exe con acceso directo, almacenamiento persistente y respaldos, sin borrar los datos del usuario.
+

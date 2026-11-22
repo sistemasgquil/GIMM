@@ -1,0 +1,721 @@
+{% extends 'base.html' %}
+
+{% block content %}
+
+<style>
+.reporte-container {
+    max-width: 1250px;
+    margin: 25px auto;
+    padding: 20px;
+}
+
+.reporte-titulo {
+    font-size: 27px;
+    font-weight: 700;
+    margin-bottom: 22px;
+    color: #1e293b;
+}
+
+.filtros,
+.tarjeta,
+.panel {
+    background: white;
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 20px;
+    box-shadow: 0 3px 12px rgba(0,0,0,.07);
+}
+
+.filtros {
+    display: flex;
+    gap: 18px;
+    flex-wrap: wrap;
+    align-items: flex-end;
+}
+
+.filtros label {
+    display: block;
+    font-weight: 600;
+    margin-bottom: 7px;
+    color: #334155;
+}
+
+.filtros select,
+.filtros input[type="number"] {
+    padding: 10px;
+    border-radius: 7px;
+    border: 1px solid #d1d5db;
+    min-width: 145px;
+    background: white;
+}
+
+.filtro-meses {
+    min-width: 280px;
+    padding: 12px;
+    border: 1px solid #d1d5db;
+    border-radius: 8px;
+}
+
+.filtro-meses > strong {
+    display: block;
+    margin-bottom: 12px;
+    color: #334155;
+}
+
+.filtro-meses .opcion-todos {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    margin-bottom: 12px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.meses-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 11px;
+}
+
+.meses-grid label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-weight: normal;
+    margin: 0;
+    cursor: pointer;
+}
+
+.meses-grid input,
+.filtro-meses input {
+    cursor: pointer;
+    accent-color: #2563eb;
+}
+
+.acciones-reporte {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+}
+
+.btn-filtrar,
+.btn-pdf,
+.btn-excel {
+    padding: 11px 16px;
+    border: none;
+    border-radius: 7px;
+    color: white;
+    cursor: pointer;
+    font-weight: 600;
+    font-size: 14px;
+}
+
+.btn-filtrar {
+    background: #2563eb;
+}
+
+.btn-filtrar:hover {
+    background: #1d4ed8;
+}
+
+.btn-pdf {
+    background: #b91c1c;
+}
+
+.btn-pdf:hover {
+    background: #991b1b;
+}
+
+.btn-excel {
+    background: #15803d;
+}
+
+.btn-excel:hover {
+    background: #166534;
+}
+
+.error-filtro {
+    color: #b91c1c;
+    background: #fee2e2;
+    padding: 12px;
+    border-radius: 7px;
+    font-weight: 600;
+    margin-bottom: 20px;
+}
+
+.resumen {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    gap: 15px;
+}
+
+.tarjeta {
+    margin-bottom: 20px;
+    border-left: 4px solid #2563eb;
+}
+
+.tarjeta small {
+    color: #64748b;
+    font-weight: 700;
+    font-size: 12px;
+}
+
+.tarjeta h2 {
+    margin: 10px 0 0;
+    font-size: 25px;
+    color: #1e293b;
+}
+
+.panel h3 {
+    margin-top: 0;
+    margin-bottom: 20px;
+    color: #1e293b;
+    font-size: 19px;
+}
+
+.tabla-contenedor {
+    overflow-x: auto;
+}
+
+.tabla {
+    width: 100%;
+    border-collapse: collapse;
+    min-width: 650px;
+}
+
+.tabla th,
+.tabla td {
+    padding: 12px;
+    border-bottom: 1px solid #e5e7eb;
+    text-align: left;
+}
+
+.tabla th {
+    background: #f1f5f9;
+    color: #334155;
+    font-weight: 700;
+}
+
+.tabla tbody tr:hover {
+    background: #f8fafc;
+}
+
+.estado {
+    padding: 5px 9px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.PAGADO {
+    background: #dcfce7;
+    color: #166534;
+}
+
+.PENDIENTE {
+    background: #fef3c7;
+    color: #92400e;
+}
+
+.ANULADO {
+    background: #fee2e2;
+    color: #991b1b;
+}
+
+.barra-fondo {
+    height: 13px;
+    background: #e2e8f0;
+    border-radius: 10px;
+    overflow: hidden;
+}
+
+.barra {
+    height: 100%;
+    background: #2563eb;
+    border-radius: 10px;
+}
+
+.mensaje-vacio {
+    text-align: center;
+    color: #64748b;
+    padding: 20px;
+}
+
+@media(max-width: 700px) {
+    .reporte-container {
+        padding: 10px;
+    }
+
+    .filtros {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .filtros > div {
+        width: 100%;
+    }
+
+    .filtros select,
+    .filtros input[type="number"] {
+        width: 100%;
+        box-sizing: border-box;
+    }
+
+    .filtro-meses {
+        box-sizing: border-box;
+    }
+
+    .meses-grid {
+        grid-template-columns: repeat(2, 1fr);
+    }
+
+    .acciones-reporte {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .acciones-reporte button {
+        width: 100%;
+    }
+
+    .reporte-titulo {
+        font-size: 23px;
+    }
+}
+
+@media print {
+    .filtros,
+    .acciones-reporte {
+        display: none !important;
+    }
+
+    .reporte-container {
+        max-width: 100%;
+        margin: 0;
+        padding: 0;
+    }
+
+    .panel,
+    .tarjeta {
+        box-shadow: none;
+        border: 1px solid #ddd;
+        break-inside: avoid;
+    }
+
+    .tabla {
+        font-size: 10px;
+    }
+
+    .tabla th,
+    .tabla td {
+        padding: 6px;
+    }
+}
+</style>
+
+<div class="reporte-container">
+
+    <h1 class="reporte-titulo">
+        Reporte de cobros
+    </h1>
+
+    {% if not es_pdf %}
+
+    <!-- FILTROS DEL REPORTE -->
+
+    <form method="GET" class="filtros">
+
+        <!-- AÑO -->
+
+        <div>
+            <label for="anio">Año</label>
+
+            <select name="anio" id="anio">
+                {% for a in anios %}
+                    <option value="{{ a }}"
+                        {% if a == anio %}selected{% endif %}>
+                        {{ a }}
+                    </option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <!-- SELECCIÓN MÚLTIPLE DE MESES -->
+
+        <div class="filtro-meses">
+
+            <strong>Seleccionar meses</strong>
+
+            <label class="opcion-todos">
+                <input
+                    type="checkbox"
+                    id="todosMeses"
+                    {% if not meses_seleccionados %}checked{% endif %}
+                >
+                Todos los meses
+            </label>
+
+            <div class="meses-grid">
+
+                {% for nombre in nombres_meses %}
+
+                    <label>
+                        <input
+                            type="checkbox"
+                            name="meses"
+                            value="{{ forloop.counter }}"
+                            class="mes-checkbox"
+                            {% if forloop.counter in meses_seleccionados %}checked{% endif %}
+                        >
+                        {{ nombre }}
+                    </label>
+
+                {% endfor %}
+
+            </div>
+
+        </div>
+
+        <!-- SOCIO -->
+
+        <div>
+            <label for="socio">Socio</label>
+
+            <select name="socio" id="socio">
+
+                <option value="">Todos los socios</option>
+
+                {% for socio in socios %}
+
+                    <option
+                        value="{{ socio.id }}"
+                        {% if socio_id|stringformat:"s" == socio.id|stringformat:"s" %}selected{% endif %}
+                    >
+                        {{ socio.apellidos }} {{ socio.nombres }}
+                    </option>
+
+                {% endfor %}
+
+            </select>
+        </div>
+
+        <!-- MONTO MÍNIMO -->
+
+        <div>
+            <label for="monto_minimo">Monto mínimo ($)</label>
+
+            <input
+                type="number"
+                name="monto_minimo"
+                id="monto_minimo"
+                min="0"
+                step="0.01"
+                value="{{ monto_minimo }}"
+                placeholder="Ej. 20.00"
+            >
+        </div>
+
+        <!-- MONTO MÁXIMO -->
+
+        <div>
+            <label for="monto_maximo">Monto máximo ($)</label>
+
+            <input
+                type="number"
+                name="monto_maximo"
+                id="monto_maximo"
+                min="0"
+                step="0.01"
+                value="{{ monto_maximo }}"
+                placeholder="Ej. 150.00"
+            >
+        </div>
+
+        <!-- BOTONES -->
+
+        <div class="acciones-reporte">
+
+            <button
+                type="submit"
+                class="btn-filtrar"
+            >
+                Consultar reporte
+            </button>
+
+            <button
+                type="submit"
+                name="formato"
+                value="pdf"
+                class="btn-pdf"
+            >
+                Exportar PDF
+            </button>
+
+            <button
+                type="submit"
+                name="formato"
+                value="excel"
+                class="btn-excel"
+            >
+                Exportar Excel
+            </button>
+
+        </div>
+
+    </form>
+
+    {% if error_filtro %}
+        <div class="error-filtro">
+            {{ error_filtro }}
+        </div>
+    {% endif %}
+
+    {% endif %}
+
+    <!-- RESUMEN GENERAL -->
+
+    <div class="resumen">
+
+        <div class="tarjeta">
+            <small>TOTAL RECAUDADO</small>
+            <h2>${{ total_recaudado|floatformat:2 }}</h2>
+            <small>{{ cantidad_pagados }} cobros pagados</small>
+        </div>
+
+        <div class="tarjeta">
+            <small>TOTAL PENDIENTE</small>
+            <h2>${{ total_pendiente|floatformat:2 }}</h2>
+            <small>{{ cantidad_pendientes }} cobros pendientes</small>
+        </div>
+
+        <div class="tarjeta">
+            <small>TOTAL ANULADO</small>
+            <h2>${{ total_anulado|floatformat:2 }}</h2>
+            <small>{{ cantidad_anulados }} cobros anulados</small>
+        </div>
+
+        <div class="tarjeta">
+            <small>SOCIOS QUE PAGARON</small>
+            <h2>{{ socios_pagadores }}</h2>
+            <small>{{ cantidad_total }} cobros encontrados</small>
+        </div>
+
+    </div>
+
+    <!-- RECAUDACIÓN MENSUAL -->
+
+    <div class="panel">
+
+        <h3>
+            Recaudación mensual - {{ anio }}
+        </h3>
+
+        {% for item in recaudacion_mensual %}
+
+            <div style="margin-bottom: 17px;">
+
+                <div style="display:flex;justify-content:space-between;margin-bottom:6px;">
+
+                    <strong>{{ item.nombre }}</strong>
+
+                    <span>
+                        ${{ item.total|floatformat:2 }}
+                    </span>
+
+                </div>
+
+                <div class="barra-fondo">
+
+                    <div
+                        class="barra"
+                        style="width:{{ item.porcentaje }}%;"
+                    ></div>
+
+                </div>
+
+            </div>
+
+        {% endfor %}
+
+    </div>
+
+    <!-- MÉTODOS DE PAGO -->
+
+    <div class="panel">
+
+        <h3>Resumen por método de pago</h3>
+
+        <div class="tabla-contenedor">
+
+            <table class="tabla">
+
+                <thead>
+                    <tr>
+                        <th>Método de pago</th>
+                        <th>Cantidad</th>
+                        <th>Total recaudado</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    {% for metodo in metodos_pago %}
+
+                        <tr>
+                            <td>{{ metodo.metodo_pago }}</td>
+                            <td>{{ metodo.cantidad }}</td>
+                            <td>${{ metodo.total|floatformat:2 }}</td>
+                        </tr>
+
+                    {% empty %}
+
+                        <tr>
+                            <td colspan="3" class="mensaje-vacio">
+                                No existen cobros pagados.
+                            </td>
+                        </tr>
+
+                    {% endfor %}
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+    </div>
+
+    <!-- DETALLE DE COBROS -->
+
+    <div class="panel">
+
+        <h3>Detalle de cobros</h3>
+
+        <div class="tabla-contenedor">
+
+            <table class="tabla">
+
+                <thead>
+                    <tr>
+                        <th>Fecha</th>
+                        <th>Socio</th>
+                        <th>Concepto</th>
+                        <th>Método de pago</th>
+                        <th>Valor</th>
+                        <th>Estado</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    {% for cobro in detalle_cobros %}
+
+                        <tr>
+
+                            <td>
+                                {{ cobro.fecha_cobro|date:"d/m/Y" }}
+                            </td>
+
+                            <td>
+                                {{ cobro.socio.apellidos }}
+                                {{ cobro.socio.nombres }}
+                            </td>
+
+                            <td>
+                                {{ cobro.concepto }}
+                            </td>
+
+                            <td>
+                                {{ cobro.get_metodo_pago_display }}
+                            </td>
+
+                            <td>
+                                ${{ cobro.valor|floatformat:2 }}
+                            </td>
+
+                            <td>
+
+                                <span class="estado {{ cobro.estado }}">
+                                    {{ cobro.get_estado_display }}
+                                </span>
+
+                            </td>
+
+                        </tr>
+
+                    {% empty %}
+
+                        <tr>
+                            <td colspan="6" class="mensaje-vacio">
+                                No existen cobros para los filtros seleccionados.
+                            </td>
+                        </tr>
+
+                    {% endfor %}
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+    </div>
+
+</div>
+
+<!-- FUNCIONAMIENTO DEL CHECKLIST -->
+
+{% if not es_pdf %}
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+
+    const todos = document.getElementById('todosMeses');
+
+    const meses = document.querySelectorAll('.mes-checkbox');
+
+    if (!todos) {
+        return;
+    }
+
+    // Seleccionar todos los meses equivale a quitar
+    // las selecciones individuales: la consulta incluirá todos.
+
+    todos.addEventListener('change', function () {
+
+        if (todos.checked) {
+
+            meses.forEach(function (mes) {
+                mes.checked = false;
+            });
+
+        }
+
+    });
+
+    // Cuando se seleccionan meses individuales,
+    // se desmarca "Todos los meses".
+
+    meses.forEach(function (mes) {
+
+        mes.addEventListener('change', function () {
+
+            const seleccionados = document.querySelectorAll(
+                '.mes-checkbox:checked'
+            );
+
+            todos.checked = seleccionados.length === 0;
+
+        });
+
+    });
+
+});
+</script>
+
+{% endif %}
+
+{% endblock %}
