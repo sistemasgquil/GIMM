@@ -1,17 +1,22 @@
-from decimal import Decimal, InvalidOperation
 import logging
+from datetime import date
+from decimal import Decimal, InvalidOperation
 
-from django.shortcuts import get_object_or_404, redirect, render
 from django.contrib import messages
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
-from django.db import transaction
-from django.db.models import Q
-from django.http import HttpResponse
 from django.core.mail import EmailMessage
+from django.db import transaction
+from django.db.models import Q, Sum, Count
+from django.http import HttpResponse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.template.loader import render_to_string
 
+from openpyxl import Workbook
+from openpyxl.styles import Alignment, Font, PatternFill
 from weasyprint import HTML
+from django.utils import timezone
 
 from .models import (
     Socio,
@@ -21,17 +26,6 @@ from .models import (
     Producto,
     MovimientoInventario,
 )
-from datetime import date
-from decimal import Decimal
-
-from django.db.models import Sum, Count
-from django.template.loader import render_to_string
-from openpyxl import Workbook
-from openpyxl.styles import Font, PatternFill, Alignment
-from django.utils import timezone
-from openpyxl import Workbook
-from openpyxl.styles import Font, PatternFill, Alignment
-from weasyprint import HTML
 
 logger = logging.getLogger(__name__)
 
@@ -830,19 +824,35 @@ def nuevo_producto(request):
                 contexto,
             )
 
-        Producto.objects.create(
-            codigo=codigo,
-            nombre=nombre,
-            tipo=tipo,
-            categoria=categoria,
-            descripcion=descripcion,
-            proveedor=proveedor,
-            precio_compra=precio_compra,
-            precio_venta=precio_venta,
-            stock=stock,
-            stock_minimo=stock_minimo,
-            unidad_medida=unidad_medida,
-        )
+        # El producto y su stock inicial se registran en una sola
+        # transacción para que no exista un saldo inicial sin historial.
+        with transaction.atomic():
+            producto = Producto.objects.create(
+                codigo=codigo,
+                nombre=nombre,
+                tipo=tipo,
+                categoria=categoria,
+                descripcion=descripcion,
+                proveedor=proveedor,
+                precio_compra=precio_compra,
+                precio_venta=precio_venta,
+                stock=stock,
+                stock_minimo=stock_minimo,
+                unidad_medida=unidad_medida,
+            )
+
+            if stock > 0:
+                MovimientoInventario.objects.create(
+                    producto=producto,
+                    tipo_movimiento='AJUSTE',
+                    cantidad=stock,
+                    motivo='Stock inicial',
+                    observacion=(
+                        'Registro automático del stock inicial '
+                        'al crear el producto.'
+                    ),
+                    usuario=request.user,
+                )
 
         messages.success(request, 'Producto registrado correctamente.')
         return redirect('lista_productos')
@@ -889,7 +899,12 @@ def editar_producto(request, id):
             precio_venta = Decimal(
                 request.POST.get('precio_venta', '0') or '0'
             )
-            stock = Decimal(request.POST.get('stock', '0') or '0')
+            # El stock se recibe únicamente para detectar si el formulario
+            # intenta modificarlo. La existencia solo cambia mediante
+            # movimientos de inventario.
+            stock_recibido = Decimal(
+                request.POST.get('stock', str(producto.stock)) or str(producto.stock)
+            )
             stock_minimo = Decimal(
                 request.POST.get('stock_minimo', '0') or '0'
             )
@@ -897,7 +912,7 @@ def editar_producto(request, id):
             valores = [
                 precio_compra,
                 precio_venta,
-                stock,
+                stock_recibido,
                 stock_minimo,
             ]
 
@@ -969,9 +984,20 @@ def editar_producto(request, id):
         producto.categoria = categoria
         producto.descripcion = descripcion
         producto.proveedor = proveedor
+        if stock_recibido != Decimal(str(producto.stock)):
+            contexto['error'] = (
+                'El stock no se modifica desde la edición del producto. '
+                'Registra una entrada, salida o ajuste en Movimientos '
+                'de inventario.'
+            )
+            return render(
+                request,
+                'accounts/inventario/productos/editar.html',
+                contexto,
+            )
+
         producto.precio_compra = precio_compra
         producto.precio_venta = precio_venta
-        producto.stock = stock
         producto.stock_minimo = stock_minimo
         producto.unidad_medida = unidad_medida
         producto.save()
@@ -2167,4 +2193,329 @@ def reporte_socios(request):
         request,
         'reportes/socios.html',
         contexto
+    )
+
+# ==========================================================
+# REPORTE DE INVENTARIO
+# ==========================================================
+
+@login_required
+def reporte_inventario(request):
+    """
+    Reporte de existencias y movimientos de inventario.
+
+    Producto.stock es el saldo actual oficial.
+    Las entradas y salidas se totalizan por producto.
+    Los ajustes son conteos de stock final, no entradas ni salidas.
+    """
+
+    buscar = request.GET.get('buscar', '').strip()
+    estado = request.GET.get('estado', 'activos').strip().lower()
+    tipo_id = request.GET.get('tipo', '').strip()
+
+    productos = Producto.objects.select_related(
+        'tipo',
+        'categoria',
+    ).prefetch_related(
+        'movimientos',
+    )
+
+    if buscar:
+        productos = productos.filter(
+            Q(codigo__icontains=buscar)
+            | Q(nombre__icontains=buscar)
+            | Q(proveedor__icontains=buscar)
+            | Q(tipo__nombre__icontains=buscar)
+            | Q(categoria__nombre__icontains=buscar)
+        )
+
+    if estado == 'activos':
+        productos = productos.filter(activo=True)
+    elif estado == 'inactivos':
+        productos = productos.filter(activo=False)
+    elif estado in ('bajo', 'normal'):
+        productos = productos.filter(activo=True)
+    else:
+        estado = 'activos'
+        productos = productos.filter(activo=True)
+
+    if tipo_id:
+        try:
+            tipo_id = int(tipo_id)
+            productos = productos.filter(tipo_id=tipo_id)
+        except (ValueError, TypeError):
+            tipo_id = ''
+
+    detalle = []
+
+    total_movimientos_entrada = 0
+    total_movimientos_salida = 0
+    total_ajustes = 0
+    productos_bajo_minimo = 0
+    valor_inventario = Decimal('0.00')
+
+    for producto in productos:
+        entradas = Decimal('0.00')
+        salidas = Decimal('0.00')
+        cantidad_ajustes = 0
+        movimientos_entrada_producto = 0
+        movimientos_salida_producto = 0
+        ultimo_ajuste = None
+        fecha_ultimo_ajuste = None
+
+        movimientos = list(producto.movimientos.all())
+        movimientos.sort(
+            key=lambda movimiento: (movimiento.fecha, movimiento.pk)
+        )
+
+        for movimiento in movimientos:
+            cantidad = Decimal(str(movimiento.cantidad))
+
+            if movimiento.tipo_movimiento == 'ENTRADA':
+                entradas += cantidad
+                movimientos_entrada_producto += 1
+
+            elif movimiento.tipo_movimiento == 'SALIDA':
+                salidas += cantidad
+                movimientos_salida_producto += 1
+
+            elif movimiento.tipo_movimiento == 'AJUSTE':
+                cantidad_ajustes += 1
+                ultimo_ajuste = cantidad
+                fecha_ultimo_ajuste = movimiento.fecha
+
+        stock_actual = Decimal(str(producto.stock))
+        stock_minimo = Decimal(str(producto.stock_minimo))
+        precio_compra = Decimal(str(producto.precio_compra))
+
+        bajo_minimo = stock_actual <= stock_minimo
+        valor_producto = stock_actual * precio_compra
+
+        if bajo_minimo:
+            productos_bajo_minimo += 1
+
+        # Los filtros bajo/normal se aplican al saldo actual.
+        if estado == 'bajo' and not bajo_minimo:
+            continue
+
+        if estado == 'normal' and bajo_minimo:
+            continue
+
+        valor_inventario += valor_producto
+        total_movimientos_entrada += movimientos_entrada_producto
+        total_movimientos_salida += movimientos_salida_producto
+        total_ajustes += cantidad_ajustes
+
+        detalle.append({
+            'producto': producto,
+            'stock': stock_actual,
+            'stock_minimo': stock_minimo,
+            'entradas': entradas,
+            'salidas': salidas,
+            'ajustes': cantidad_ajustes,
+            'ultimo_ajuste': ultimo_ajuste,
+            'fecha_ultimo_ajuste': fecha_ultimo_ajuste,
+            'valor': valor_producto,
+            'bajo_minimo': bajo_minimo,
+        })
+
+    # El número de productos bajo mínimo debe corresponder al filtro
+    # aplicado y a los productos que aparecen en el detalle.
+    productos_bajo_minimo = sum(
+        1 for fila in detalle if fila['bajo_minimo']
+    )
+
+    contexto = {
+        'detalle': detalle,
+        'buscar': buscar,
+        'estado': estado,
+        'tipo_id': str(tipo_id),
+        'tipos': TipoArticulo.objects.filter(
+            activo=True
+        ).order_by('nombre'),
+
+        'total_productos': len(detalle),
+        'total_movimientos_entrada': total_movimientos_entrada,
+        'total_movimientos_salida': total_movimientos_salida,
+        'total_ajustes': total_ajustes,
+        'productos_bajo_minimo': productos_bajo_minimo,
+        'valor_inventario': valor_inventario,
+    }
+
+    formato = request.GET.get('formato', '').lower()
+
+    # ------------------------------------------------------
+    # EXPORTAR PDF
+    # ------------------------------------------------------
+    if formato == 'pdf':
+        contexto['es_pdf'] = True
+
+        html = render_to_string(
+            'reportes/inventario.html',
+            contexto,
+            request=request,
+        )
+
+        pdf = HTML(
+            string=html,
+            base_url=request.build_absolute_uri('/'),
+        ).write_pdf()
+
+        respuesta = HttpResponse(
+            pdf,
+            content_type='application/pdf',
+        )
+        respuesta['Content-Disposition'] = (
+            'attachment; filename="reporte_inventario.pdf"'
+        )
+        return respuesta
+
+    # ------------------------------------------------------
+    # EXPORTAR EXCEL
+    # ------------------------------------------------------
+    if formato == 'excel':
+        libro = Workbook()
+
+        hoja_resumen = libro.active
+        hoja_resumen.title = 'Resumen'
+
+        hoja_resumen.append(['REPORTE DE INVENTARIO GIMM'])
+        hoja_resumen.append(['Productos incluidos', len(detalle)])
+        hoja_resumen.append([
+            'Movimientos de entrada',
+            total_movimientos_entrada,
+        ])
+        hoja_resumen.append([
+            'Movimientos de salida',
+            total_movimientos_salida,
+        ])
+        hoja_resumen.append(['Cantidad de ajustes', total_ajustes])
+        hoja_resumen.append([
+            'Productos bajo mínimo',
+            productos_bajo_minimo,
+        ])
+        hoja_resumen.append([
+            'Valor del inventario',
+            float(valor_inventario),
+        ])
+        hoja_resumen.append([])
+        hoja_resumen.append(['Filtros aplicados'])
+        hoja_resumen.append(['Búsqueda', buscar or 'Todos'])
+        hoja_resumen.append(['Estado', estado.capitalize()])
+        hoja_resumen.append([
+            'Tipo',
+            (
+                TipoArticulo.objects.filter(pk=tipo_id).values_list(
+                    'nombre',
+                    flat=True,
+                ).first()
+                if tipo_id else 'Todos'
+            ),
+        ])
+
+        hoja_detalle = libro.create_sheet('Detalle')
+
+        hoja_detalle.append([
+            'Código',
+            'Producto',
+            'Tipo',
+            'Categoría',
+            'Unidad',
+            'Stock actual',
+            'Stock mínimo',
+            'Entradas acumuladas',
+            'Salidas acumuladas',
+            'Número de ajustes',
+            'Último ajuste (stock contado)',
+            'Fecha último ajuste',
+            'Valor a precio de compra',
+            'Estado',
+        ])
+
+        for fila in detalle:
+            producto = fila['producto']
+            fecha_excel = fila['fecha_ultimo_ajuste']
+            if fecha_excel is not None:
+                fecha_excel = timezone.localtime(fecha_excel).replace(tzinfo=None)
+
+            hoja_detalle.append([
+                producto.codigo,
+                producto.nombre,
+                producto.tipo.nombre,
+                producto.categoria.nombre,
+                producto.get_unidad_medida_display(),
+                float(fila['stock']),
+                float(fila['stock_minimo']),
+                float(fila['entradas']),
+                float(fila['salidas']),
+                fila['ajustes'],
+                (
+                    float(fila['ultimo_ajuste'])
+                    if fila['ultimo_ajuste'] is not None
+                    else None
+                ),
+                fecha_excel,
+                float(fila['valor']),
+                'Stock bajo' if fila['bajo_minimo'] else 'Normal',
+            ])
+
+        encabezado = PatternFill(
+            fill_type='solid',
+            fgColor='263B5B',
+        )
+
+        for hoja in (hoja_resumen, hoja_detalle):
+            for celda in hoja[1]:
+                celda.font = Font(
+                    bold=True,
+                    color='FFFFFF',
+                )
+                celda.fill = encabezado
+                celda.alignment = Alignment(horizontal='center')
+
+        for fila in range(2, hoja_detalle.max_row + 1):
+            for columna in (6, 7, 8, 9, 11):
+                hoja_detalle.cell(
+                    row=fila,
+                    column=columna,
+                ).number_format = '#,##0.00'
+
+            hoja_detalle.cell(
+                row=fila,
+                column=13,
+            ).number_format = '$#,##0.00'
+
+        hoja_resumen.column_dimensions['A'].width = 32
+        hoja_resumen.column_dimensions['B'].width = 25
+
+        anchos = [
+            16, 30, 20, 22, 15, 15, 15,
+            20, 20, 18, 25, 22, 24, 16,
+        ]
+
+        for numero, ancho in enumerate(anchos, start=1):
+            hoja_detalle.column_dimensions[
+                hoja_detalle.cell(row=1, column=numero).column_letter
+            ].width = ancho
+
+        hoja_detalle.freeze_panes = 'A2'
+        hoja_detalle.auto_filter.ref = hoja_detalle.dimensions
+
+        respuesta = HttpResponse(
+            content_type=(
+                'application/vnd.openxmlformats-officedocument.'
+                'spreadsheetml.sheet'
+            )
+        )
+        respuesta['Content-Disposition'] = (
+            'attachment; filename="reporte_inventario.xlsx"'
+        )
+
+        libro.save(respuesta)
+        return respuesta
+
+    return render(
+        request,
+        'reportes/inventario.html',
+        contexto,
     )

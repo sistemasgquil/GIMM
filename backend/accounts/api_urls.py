@@ -3,8 +3,16 @@ from django.urls import path
 from .api_views import (
     SocioListCreateAPIView,
     SocioDetailAPIView,
+
     CobroListCreateAPIView,
+    CobroDetailAPIView,
+
     ReporteUsuariosAPIView,
+    ReporteSociosAPIView,
+    ReporteCobrosAPIView,
+    ReporteInventariosAPIView,
+
+    EgresoInventarioAPIView,
 )
 
 
@@ -26,6 +34,7 @@ urlpatterns = [
         name='api_detalle_socio'
     ),
 
+
     # ==========================================
     # API DE COBROS
     # ==========================================
@@ -36,14 +45,50 @@ urlpatterns = [
         name='api_lista_cobros'
     ),
 
+    path(
+        'cobros/<int:pk>/',
+        CobroDetailAPIView.as_view(),
+        name='api_detalle_cobro'
+    ),
+
+
     # ==========================================
-    # REPORTE DE USUARIOS
+    # REPORTES
     # ==========================================
 
     path(
         'reportes/usuarios/',
         ReporteUsuariosAPIView.as_view(),
         name='api_reporte_usuarios'
+    ),
+
+    path(
+        'reportes/socios/',
+        ReporteSociosAPIView.as_view(),
+        name='api_reporte_socios'
+    ),
+
+    path(
+        'reportes/cobros/',
+        ReporteCobrosAPIView.as_view(),
+        name='api_reporte_cobros'
+    ),
+
+    path(
+        'reportes/inventarios/',
+        ReporteInventariosAPIView.as_view(),
+        name='api_reporte_inventarios'
+    ),
+
+
+    # ==========================================
+    # MOVIMIENTOS DE INVENTARIO
+    # ==========================================
+
+    path(
+        'inventario/movimientos/salida/',
+        EgresoInventarioAPIView.as_view(),
+        name='api_egreso_inventario'
     ),
 
 ]

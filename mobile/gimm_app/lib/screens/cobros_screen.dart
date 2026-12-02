@@ -1,13 +1,17 @@
 import 'package:flutter/material.dart';
+
 import '../models/cobro.dart';
 import '../models/socio.dart';
+
 import '../services/cobros_service.dart';
 import '../services/socios_service.dart';
+import '../services/connection_service.dart';
 
 class CobrosScreen extends StatefulWidget {
   final String token;
+  final ConnectionMode mode;
 
-  const CobrosScreen({super.key, required this.token});
+  const CobrosScreen({super.key, required this.token, required this.mode});
 
   @override
   State<CobrosScreen> createState() => _CobrosScreenState();
@@ -32,8 +36,9 @@ class _CobrosScreenState extends State<CobrosScreen> {
   void initState() {
     super.initState();
 
-    cobrosService = CobrosService(token: widget.token);
-    sociosService = SociosService(token: widget.token);
+    cobrosService = CobrosService(token: widget.token, mode: widget.mode);
+
+    sociosService = SociosService(token: widget.token, mode: widget.mode);
 
     cargarCobros();
   }
@@ -97,10 +102,10 @@ class _CobrosScreenState extends State<CobrosScreen> {
   }
 
   // =====================================
-  // REGISTRAR COBRO
+  // REGISTRAR O EDITAR COBRO
   // =====================================
 
-  Future<void> mostrarFormulario() async {
+  Future<void> mostrarFormulario({Cobro? cobroExistente}) async {
     if (formularioAbierto || !mounted) return;
 
     final contextoPrincipal = context;
@@ -112,14 +117,18 @@ class _CobrosScreenState extends State<CobrosScreen> {
     String? mensajeError;
 
     try {
-      // CARGAR SOCIOS ACTIVOS
+      // CARGAR SOCIOS
 
       final List<Socio> socios = await sociosService.listarSocios();
 
       if (!contextoPrincipal.mounted) return;
 
       final sociosActivos = socios
-          .where((socio) => socio.activo && socio.id != null)
+          .where(
+            (socio) =>
+                socio.id != null &&
+                (socio.activo || socio.id == cobroExistente?.socio),
+          )
           .toList();
 
       if (sociosActivos.isEmpty) {
@@ -132,23 +141,32 @@ class _CobrosScreenState extends State<CobrosScreen> {
 
       // CONTROLADORES
 
-      final conceptoController = TextEditingController();
-      final valorController = TextEditingController();
-      final observacionController = TextEditingController();
+      final conceptoController = TextEditingController(
+        text: cobroExistente?.concepto ?? '',
+      );
 
-      int? socioSeleccionado = sociosActivos.first.id;
+      final valorController = TextEditingController(
+        text: cobroExistente?.valor.toStringAsFixed(2) ?? '',
+      );
 
-      String metodoPago = 'EFECTIVO';
-      String estado = 'PAGADO';
+      final observacionController = TextEditingController(
+        text: cobroExistente?.observacion ?? '',
+      );
 
-      DateTime? fechaVencimiento;
+      int? socioSeleccionado = cobroExistente?.socio ?? sociosActivos.first.id;
+
+      String metodoPago = cobroExistente?.metodoPago ?? 'EFECTIVO';
+
+      String estado = cobroExistente?.estado ?? 'PAGADO';
+
+      DateTime? fechaVencimiento = cobroExistente?.fechaVencimiento == null
+          ? null
+          : DateTime.tryParse(cobroExistente!.fechaVencimiento!);
 
       bool guardando = false;
-      bool registrado = false;
+      bool guardado = false;
 
       try {
-        // COMPROBAR CONTEXTO ANTES DE ABRIR EL DIÁLOGO
-
         if (!contextoPrincipal.mounted) return;
 
         final resultado = await showDialog<bool>(
@@ -158,9 +176,11 @@ class _CobrosScreenState extends State<CobrosScreen> {
             return StatefulBuilder(
               builder: (contextoDialogo, actualizarDialogo) {
                 return AlertDialog(
-                  title: const Text(
-                    'Registrar nuevo cobro',
-                    style: TextStyle(
+                  title: Text(
+                    cobroExistente == null
+                        ? 'Registrar nuevo cobro'
+                        : 'Editar cobro',
+                    style: const TextStyle(
                       fontWeight: FontWeight.bold,
                       color: azulOscuro,
                     ),
@@ -420,14 +440,16 @@ class _CobrosScreenState extends State<CobrosScreen> {
                                 return;
                               }
 
-                              // CREAR OBJETO COBRO
+                              // CONSTRUIR COBRO
 
                               final cobro = Cobro(
+                                id: cobroExistente?.id,
                                 socio: socioSeleccionado!,
                                 concepto: concepto,
                                 valor: valor,
                                 metodoPago: metodoPago,
                                 estado: estado,
+                                fechaCobro: cobroExistente?.fechaCobro,
                                 fechaVencimiento: fechaVencimiento
                                     ?.toIso8601String()
                                     .split('T')
@@ -435,18 +457,20 @@ class _CobrosScreenState extends State<CobrosScreen> {
                                 observacion: observacionController.text.trim(),
                               );
 
-                              // BLOQUEAR DOBLE ENVÍO
+                              // EVITAR DOBLE ENVÍO
 
                               actualizarDialogo(() {
                                 guardando = true;
                               });
 
                               try {
-                                await cobrosService.crearCobro(cobro);
+                                if (cobroExistente == null) {
+                                  await cobrosService.crearCobro(cobro);
+                                } else {
+                                  await cobrosService.actualizarCobro(cobro);
+                                }
 
                                 if (!dialogContext.mounted) return;
-
-                                // CERRAR DIÁLOGO UNA SOLA VEZ
 
                                 Navigator.of(dialogContext).pop(true);
                               } catch (e) {
@@ -461,7 +485,7 @@ class _CobrosScreenState extends State<CobrosScreen> {
 
                                 mostrarMensaje(
                                   contextoPrincipal,
-                                  'No se pudo registrar el cobro: $e',
+                                  'No se pudo guardar el cobro: $e',
                                 );
                               }
                             },
@@ -473,7 +497,7 @@ class _CobrosScreenState extends State<CobrosScreen> {
           },
         );
 
-        registrado = resultado == true;
+        guardado = resultado == true;
       } finally {
         // LIBERAR CONTROLADORES
 
@@ -482,9 +506,9 @@ class _CobrosScreenState extends State<CobrosScreen> {
         observacionController.dispose();
       }
 
-      // ACTUALIZAR LISTA DESPUÉS DEL REGISTRO
+      // ACTUALIZAR LISTA
 
-      if (registrado && contextoPrincipal.mounted) {
+      if (guardado && contextoPrincipal.mounted) {
         await cargarCobros();
 
         if (!contextoPrincipal.mounted) return;
@@ -492,21 +516,21 @@ class _CobrosScreenState extends State<CobrosScreen> {
         if (error == null) {
           mostrarMensaje(
             contextoPrincipal,
-            'Cobro registrado correctamente.',
+            cobroExistente == null
+                ? 'Cobro registrado correctamente.'
+                : 'Cobro actualizado correctamente.',
             correcto: true,
           );
         } else {
           mostrarMensaje(
             contextoPrincipal,
-            'El cobro fue enviado, pero no se pudo actualizar la lista.',
+            'El cobro fue guardado, pero no se pudo actualizar la lista.',
           );
         }
       }
     } catch (e) {
       mensajeError = e.toString();
     } finally {
-      // LIBERAR CONTROL DEL FORMULARIO
-
       if (mounted) {
         setState(() {
           formularioAbierto = false;
@@ -585,7 +609,6 @@ class _CobrosScreenState extends State<CobrosScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: fondo,
-
       appBar: AppBar(
         title: const Text(
           'GIMM - Cobros',
@@ -594,7 +617,6 @@ class _CobrosScreenState extends State<CobrosScreen> {
         backgroundColor: azulOscuro,
         foregroundColor: Colors.white,
       ),
-
       floatingActionButton: FloatingActionButton.extended(
         onPressed: formularioAbierto ? null : mostrarFormulario,
         backgroundColor: azul,
@@ -602,7 +624,6 @@ class _CobrosScreenState extends State<CobrosScreen> {
         icon: const Icon(Icons.add),
         label: const Text('Nuevo cobro'),
       ),
-
       body: RefreshIndicator(
         onRefresh: cargarCobros,
         child: _construirContenido(),
@@ -623,11 +644,8 @@ class _CobrosScreenState extends State<CobrosScreen> {
       return ListView(
         children: [
           const SizedBox(height: 100),
-
           const Icon(Icons.error_outline, size: 65, color: Colors.red),
-
           const SizedBox(height: 15),
-
           Center(
             child: Padding(
               padding: const EdgeInsets.all(16),
@@ -637,7 +655,6 @@ class _CobrosScreenState extends State<CobrosScreen> {
               ),
             ),
           ),
-
           Center(
             child: ElevatedButton.icon(
               onPressed: cargarCobros,
@@ -653,20 +670,15 @@ class _CobrosScreenState extends State<CobrosScreen> {
       return ListView(
         children: const [
           SizedBox(height: 130),
-
           Icon(Icons.receipt_long, size: 75, color: azul),
-
           SizedBox(height: 15),
-
           Center(
             child: Text(
               'No existen cobros registrados.',
               style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
             ),
           ),
-
           SizedBox(height: 8),
-
           Center(child: Text('Utilice el botón para registrar uno nuevo.')),
         ],
       );
@@ -675,7 +687,6 @@ class _CobrosScreenState extends State<CobrosScreen> {
     return ListView.builder(
       padding: const EdgeInsets.fromLTRB(12, 15, 12, 90),
       itemCount: cobros.length,
-
       itemBuilder: (context, index) {
         final cobro = cobros[index];
 
@@ -691,13 +702,10 @@ class _CobrosScreenState extends State<CobrosScreen> {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
           ),
-
           child: Padding(
             padding: const EdgeInsets.all(15),
-
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-
               children: [
                 Row(
                   children: [
@@ -723,14 +731,12 @@ class _CobrosScreenState extends State<CobrosScreen> {
                         horizontal: 10,
                         vertical: 5,
                       ),
-
                       decoration: BoxDecoration(
                         color: colorEstado(
                           cobro.estado,
                         ).withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(20),
                       ),
-
                       child: Text(
                         nombreEstado(cobro.estado),
                         style: TextStyle(
@@ -740,15 +746,25 @@ class _CobrosScreenState extends State<CobrosScreen> {
                         ),
                       ),
                     ),
+
+                    const SizedBox(width: 4),
+
+                    IconButton(
+                      tooltip: 'Editar cobro',
+                      onPressed: formularioAbierto
+                          ? null
+                          : () {
+                              mostrarFormulario(cobroExistente: cobro);
+                            },
+                      icon: const Icon(Icons.edit_outlined, color: azul),
+                    ),
                   ],
                 ),
 
                 const Divider(height: 25),
 
-                // NOMBRE DEL SOCIO
                 _dato(Icons.person, 'Socio', socioMostrar),
 
-                // CÉDULA DEL SOCIO
                 if (cobro.socioCedula?.trim().isNotEmpty == true)
                   _dato(Icons.badge, 'Cédula', cobro.socioCedula!.trim()),
 
@@ -789,10 +805,8 @@ class _CobrosScreenState extends State<CobrosScreen> {
   Widget _dato(IconData icono, String titulo, String valor) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 9),
-
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
-
         children: [
           Icon(icono, size: 19, color: azul),
 

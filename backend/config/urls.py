@@ -35,6 +35,7 @@ from accounts.views import (
     reporte_usuarios,
     reporte_cobros,
     reporte_socios,
+    reporte_inventario,
 )
 
 urlpatterns = [
@@ -90,6 +91,11 @@ urlpatterns = [
         reporte_socios,
         name='reporte_socios'
         ),
+    path(
+        'reportes/inventario/',
+        reporte_inventario,
+        name='reporte_inventario',
+    ),
     # API REST para Flutter lineas de código para la API REST- MOVIL
     path('api/', include('accounts.api_urls')),
     path('api/token/', obtain_auth_token, name='api_token'),

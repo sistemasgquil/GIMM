@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 
 import '../models/socio.dart';
 import '../services/socios_service.dart';
+import '../services/connection_service.dart';
 
 class SociosScreen extends StatefulWidget {
   final String token;
+  final ConnectionMode mode;
 
-  const SociosScreen({super.key, required this.token});
+  const SociosScreen({super.key, required this.token, required this.mode});
 
   @override
   State<SociosScreen> createState() => _SociosScreenState();
@@ -25,7 +27,7 @@ class _SociosScreenState extends State<SociosScreen> {
   void initState() {
     super.initState();
 
-    service = SociosService(token: widget.token);
+    service = SociosService(token: widget.token, mode: widget.mode);
 
     cargarSocios();
   }
@@ -146,21 +148,14 @@ class _SociosScreenState extends State<SociosScreen> {
 
                 final nuevoSocio = Socio(
                   id: socio?.id,
-
                   nombres: nombres.text.trim(),
-
                   apellidos: apellidos.text.trim(),
-
                   cedula: cedula.text.trim(),
-
                   telefono: telefono.text.trim(),
-
                   email: email.text.trim(),
-
                   fechaNacimiento: fecha.text.trim().isEmpty
                       ? null
                       : fecha.text.trim(),
-
                   activo: socio?.activo ?? true,
                 );
 
@@ -170,6 +165,7 @@ class _SociosScreenState extends State<SociosScreen> {
                   } else {
                     await service.editarSocio(nuevoSocio);
                   }
+
                   if (!mounted || !dialogContext.mounted) return;
 
                   Navigator.pop(dialogContext);
@@ -378,12 +374,14 @@ class _SociosScreenState extends State<SociosScreen> {
                                 socio.nombres.isNotEmpty
                                     ? socio.nombres[0].toUpperCase()
                                     : '?',
+
                                 style: const TextStyle(color: Colors.white),
                               ),
                             ),
 
                             title: Text(
                               '${socio.nombres} ${socio.apellidos}',
+
                               style: const TextStyle(
                                 fontWeight: FontWeight.bold,
                               ),
@@ -399,10 +397,12 @@ class _SociosScreenState extends State<SociosScreen> {
 
                                 Text(
                                   socio.activo ? 'ACTIVO' : 'INACTIVO',
+
                                   style: TextStyle(
                                     color: socio.activo
                                         ? Colors.green
                                         : Colors.red,
+
                                     fontWeight: FontWeight.bold,
                                   ),
                                 ),

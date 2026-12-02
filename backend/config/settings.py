@@ -5,12 +5,16 @@ Compatible con Linux, Docker y Windows 11.
 
 import os
 from pathlib import Path
+from dotenv import load_dotenv
 
 # =====================================================
 # RUTAS DEL PROYECTO
 # =====================================================
 
 BASE_DIR = Path(__file__).resolve().parent.parent
+
+# Cargar variables de entorno desde backend/.env
+load_dotenv(BASE_DIR / '.env')
 
 
 # =====================================================
@@ -24,10 +28,21 @@ SECRET_KEY = os.environ.get(
 
 DEBUG = os.environ.get('DJANGO_DEBUG', 'True').lower() == 'true'
 
-ALLOWED_HOSTS = os.environ.get(
-    'DJANGO_ALLOWED_HOSTS',
-    '127.0.0.1,localhost,192.168.1.101,192.168.1.102,192.168.1.103,192.168.1.104,192.168.1.105,192.168.1.106,192.168.1.107,192.168.1.108,192.168.1.109,192.168.1.110'
-).split(',')
+# Leer los hosts personalizados desde .env
+#ALLOWED_HOSTS = [
+ #   host.strip()
+  #  for host in os.environ.get(
+   #     'DJANGO_ALLOWED_HOSTS',
+    #    '127.0.0.1,localhost,192.168.1.101,192.168.1.102,192.168.1.103,192.168.1.104,192.168.1.105,192.168.1.106,192.168.1.107,192.168.1.108,192.168.1.109,192.168.1.110'
+    #).split(',')
+    #if host.strip()
+#]
+ALLOWED_HOSTS = ['*']
+
+# Garantizar que estos hosts siempre estén permitidos
+for host in ['localhost', '127.0.0.1', '192.168.1.105']:
+    if host not in ALLOWED_HOSTS:
+        ALLOWED_HOSTS.append(host)
 
 
 # =====================================================
@@ -56,9 +71,9 @@ INSTALLED_APPS = [
 # =====================================================
 
 MIDDLEWARE = [
-    'django.middleware.security.SecurityMiddleware',
+    'accounts.middleware.PrivateNetworkHostMiddleware',
 
-    # Archivos estáticos
+    'django.middleware.security.SecurityMiddleware',
     'whitenoise.middleware.WhiteNoiseMiddleware',
 
     'django.contrib.sessions.middleware.SessionMiddleware',
@@ -68,7 +83,6 @@ MIDDLEWARE = [
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
-
 
 # =====================================================
 # CONFIGURACIÓN GENERAL
@@ -116,6 +130,7 @@ DATABASES = {
 
         'USER': os.environ.get('DB_USER', 'gimm_user'),
 
+        # La contraseña se obtiene de backend/.env
         'PASSWORD': os.environ.get('DB_PASSWORD', ''),
 
         'HOST': os.environ.get('DB_HOST', '127.0.0.1'),

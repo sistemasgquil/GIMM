@@ -1,0 +1,985 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+
+    <meta charset="UTF-8">
+
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>{% block title %}GIMM{% endblock %}</title>
+
+    {% block extra_css %}{% endblock %}
+
+    <style>
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            background-color: #f4f4f4;
+        }
+
+        /* ==================================================
+           BARRA SUPERIOR
+           ================================================== */
+
+        header {
+            background: linear-gradient(
+                135deg,
+                #111111,
+                #242424,
+                #111111
+            );
+
+            color: white;
+            min-height: 70px;
+            padding: 0 30px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            box-shadow: 0 3px 12px rgba(0, 0, 0, 0.35);
+            position: relative;
+            z-index: 1000;
+        }
+
+        /* ==================================================
+           LOGO GIMM
+           ================================================== */
+
+        .logo-gimm {
+            color: #ffffff;
+            font-size: 30px;
+            font-weight: bold;
+            letter-spacing: 3px;
+            text-decoration: none;
+
+            text-shadow:
+                0 0 5px rgba(255, 255, 255, 0.8),
+                0 0 12px rgba(255, 255, 255, 0.35);
+
+            transition: all 0.3s ease;
+        }
+
+        .logo-gimm:hover {
+            transform: scale(1.05);
+
+            text-shadow:
+                0 0 8px rgba(255, 255, 255, 0.9),
+                0 0 18px rgba(255, 255, 255, 0.55);
+        }
+
+        /* ==================================================
+           MENU PRINCIPAL
+           ================================================== */
+
+        .menu-superior {
+            display: flex;
+            align-items: center;
+            margin-left: auto;
+            height: 70px;
+        }
+
+        .menu-superior a {
+            color: #ffffff;
+            text-decoration: none;
+            padding: 10px 12px;
+            margin-left: 5px;
+            border-radius: 6px;
+
+            transition:
+                background-color 0.25s ease,
+                transform 0.25s ease;
+        }
+
+        .menu-superior a:hover {
+            background-color: rgba(255, 255, 255, 0.12);
+            transform: translateY(-1px);
+        }
+
+        /* ==================================================
+           MENU INVENTARIO
+           ================================================== */
+
+        .menu-desplegable {
+            position: relative;
+            margin-left: 5px;
+        }
+
+        .boton-menu {
+            color: white;
+            background: transparent;
+            border: none;
+            font-size: 15px;
+            font-family: Arial, sans-serif;
+            padding: 10px 12px;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.25s ease;
+        }
+
+        .boton-menu:hover {
+            background-color: rgba(255, 255, 255, 0.12);
+        }
+
+        .flecha {
+            display: inline-block;
+            margin-left: 5px;
+            transition: transform 0.25s ease;
+        }
+
+        .menu-desplegable.abierto .flecha {
+            transform: rotate(180deg);
+        }
+
+        /* ==================================================
+           SUBMENU
+           ================================================== */
+
+        .submenu {
+            display: none;
+            position: absolute;
+            top: 48px;
+            left: 0;
+            min-width: 230px;
+            background-color: #222222;
+            border-radius: 8px;
+            padding: 8px;
+
+            box-shadow:
+                0 8px 25px rgba(0, 0, 0, 0.45);
+
+            border: 1px solid rgba(255, 255, 255, 0.10);
+        }
+
+        .menu-desplegable.abierto .submenu {
+            display: block;
+            animation: aparecerMenu 0.20s ease;
+        }
+
+        .submenu a {
+            display: block;
+            color: #ffffff;
+            padding: 11px 14px;
+            margin: 0;
+            border-radius: 6px;
+            white-space: nowrap;
+        }
+
+        .submenu a:hover {
+            background-color: #333333;
+            transform: translateX(4px);
+        }
+
+        @keyframes aparecerMenu {
+            from {
+                opacity: 0;
+                transform: translateY(-8px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        /* ==================================================
+           USUARIO
+           ================================================== */
+
+        .usuario {
+            color: #dddddd;
+            margin-left: 18px;
+            padding-left: 18px;
+            border-left: 1px solid rgba(255, 255, 255, 0.20);
+            white-space: nowrap;
+        }
+
+        /* ==================================================
+           CERRAR SESION
+           ================================================== */
+
+        .form-logout {
+            display: inline-block;
+            margin-left: 18px;
+        }
+
+        .boton-logout {
+            background-color: #0d6efd;
+            color: white;
+            padding: 9px 18px;
+            border: none;
+            border-radius: 25px;
+            cursor: pointer;
+            font-size: 14px;
+
+            transition:
+                background-color 0.25s ease,
+                transform 0.25s ease,
+                box-shadow 0.25s ease;
+        }
+
+        .boton-logout:hover {
+            background-color: #0b5ed7;
+            color: white;
+            transform: translateY(-1px);
+
+            box-shadow:
+                0 4px 12px rgba(13, 110, 253, 0.35);
+        }
+
+        /* ==================================================
+           CONTENIDO
+           ================================================== */
+
+        main {
+            padding: 30px;
+        }
+
+        /* ==================================================
+           GIMM BOT - ASISTENTE VIRTUAL
+           ================================================== */
+
+        #gimm-bot-widget {
+            position: fixed;
+            bottom: 25px;
+            right: 25px;
+            z-index: 9999;
+            font-family: Arial, sans-serif;
+        }
+
+        /* Botón flotante */
+
+        #gimm-bot-toggle {
+            position: relative;
+            width: 85px;
+            height: 85px;
+            padding: 0;
+            border: 4px solid white;
+            border-radius: 50%;
+            background: #0866d8;
+            overflow: hidden;
+            cursor: pointer;
+
+            box-shadow:
+                0 4px 15px rgba(0, 0, 0, 0.30);
+
+            transition: transform 0.2s;
+        }
+
+        #gimm-bot-toggle:hover {
+            transform: scale(1.08);
+        }
+
+        #gimm-bot-toggle img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            object-position: center top;
+        }
+
+        /* Indicador de disponibilidad */
+
+        .gimm-bot-indicador {
+            position: absolute;
+            top: 3px;
+            right: 3px;
+            width: 15px;
+            height: 15px;
+            background: #20c66b;
+            border: 2px solid white;
+            border-radius: 50%;
+        }
+
+        /* Ventana de conversación */
+
+        #gimm-bot-ventana {
+            position: absolute;
+            bottom: 100px;
+            right: 0;
+            width: 360px;
+            height: 510px;
+            max-height: calc(100vh - 130px);
+            background: white;
+            border-radius: 16px;
+            overflow: hidden;
+
+            box-shadow:
+                0 5px 25px rgba(0, 0, 0, 0.25);
+
+            border: 1px solid #d7e4f5;
+            flex-direction: column;
+        }
+
+        .gimm-bot-oculto {
+            display: none !important;
+        }
+
+        /* Encabezado */
+
+        .gimm-bot-header {
+            background: linear-gradient(
+                135deg,
+                #0875ed,
+                #0645a8
+            );
+
+            color: white;
+            padding: 14px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .gimm-bot-identidad {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+                    .gimm-bot-identidad img {
+                display: block;
+                width: 48px;
+                height: 48px;
+                min-width: 48px;
+                min-height: 48px;
+                border-radius: 50%;
+                object-fit: contain;
+                object-position: center;
+                background: white;
+                padding: 2px;
+                border: 2px solid rgba(255,255,255,0.8);
+            }
+
+        .gimm-bot-identidad strong {
+            display: block;
+            font-size: 17px;
+        }
+
+        .gimm-bot-identidad small {
+            font-size: 12px;
+        }
+
+        #gimm-bot-cerrar {
+            background: transparent;
+            border: none;
+            color: white;
+            font-size: 30px;
+            cursor: pointer;
+        }
+
+        /* Conversación */
+
+        #gimm-bot-mensajes {
+            flex: 1;
+            padding: 15px;
+            overflow-y: auto;
+            background: #f5f8fd;
+        }
+
+        .gimm-bot-mensaje {
+            padding: 13px;
+            border-radius: 12px;
+            margin-bottom: 12px;
+            font-size: 14px;
+            line-height: 1.6;
+            white-space: pre-line;
+        }
+
+        .gimm-bot-mensaje.bot {
+            background: #e5efff;
+            color: #173b70;
+            border-left: 4px solid #0866d8;
+        }
+
+        .gimm-bot-mensaje.usuario {
+            background: #0866d8;
+            color: white;
+            margin-left: 35px;
+        }
+
+        /* Opciones rápidas */
+
+        .gimm-bot-opciones {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .gimm-bot-opciones button {
+            background: white;
+            color: #0757ba;
+            border: 1px solid #b8d2f5;
+            border-radius: 9px;
+            padding: 11px;
+            text-align: left;
+            cursor: pointer;
+            font-size: 14px;
+            transition: 0.2s;
+        }
+
+        .gimm-bot-opciones button:hover {
+            background: #e4efff;
+        }
+
+        /* Formulario */
+
+        #gimm-bot-formulario {
+            display: flex;
+            padding: 12px;
+            gap: 8px;
+            border-top: 1px solid #ddd;
+            background: white;
+        }
+
+        #gimm-bot-pregunta {
+            flex: 1;
+            min-width: 0;
+            border: 1px solid #b9cbe2;
+            border-radius: 9px;
+            padding: 11px;
+            outline: none;
+        }
+
+        #gimm-bot-pregunta:focus {
+            border-color: #0866d8;
+        }
+
+        #gimm-bot-formulario button {
+            background: #0866d8;
+            color: white;
+            border: none;
+            border-radius: 9px;
+            padding: 0 16px;
+            cursor: pointer;
+            font-size: 20px;
+        }
+
+        /* ==================================================
+           RESPONSIVE
+           ================================================== */
+
+        @media (max-width: 1000px) {
+
+            header {
+                padding: 10px 15px;
+                flex-wrap: wrap;
+            }
+
+            .menu-superior {
+                height: auto;
+                flex-wrap: wrap;
+                justify-content: flex-end;
+            }
+
+            .usuario {
+                margin-top: 5px;
+            }
+        }
+
+        @media (max-width: 480px) {
+
+            #gimm-bot-widget {
+                right: 12px;
+                bottom: 15px;
+            }
+
+            #gimm-bot-ventana {
+                  display: flex;
+                     flex-direction: column;
+            }
+
+            #gimm-bot-toggle {
+                width: 70px;
+                height: 70px;
+            }
+
+            main {
+                padding: 15px;
+            }
+        }
+
+    </style>
+
+</head>
+
+<body>
+
+<!-- ==================================================
+     BARRA SUPERIOR GIMM
+     ================================================== -->
+
+<header>
+
+    <!-- LOGO -->
+
+    <a href="{% url 'lista_socios' %}" class="logo-gimm">
+       -GIMM-
+    </a>
+
+    <!-- MENU PRINCIPAL -->
+
+    <nav class="menu-superior">
+
+        <!-- SOCIOS -->
+
+        <a href="{% url 'lista_socios' %}">
+            + Socios
+        </a>
+
+        <!-- COBROS -->
+
+        <a href="{% url 'lista_cobros' %}">
+            + Cobros
+        </a>
+
+        <!-- INVENTARIO -->
+
+        <div class="menu-desplegable" id="menuInventario">
+
+            <button
+                type="button"
+                class="boton-menu"
+                onclick="mostrarMenuInventario()"
+            >
+                + Inventario
+
+                <span class="flecha">▼</span>
+            </button>
+
+            <div class="submenu">
+
+                <a href="{% url 'lista_tipos_articulo' %}">
+                    Tipos de artículo
+                </a>
+
+                <a href="{% url 'lista_categorias_articulo' %}">
+                    Categorías
+                </a>
+
+                <a href="{% url 'lista_productos' %}">
+                    Productos
+                </a>
+
+                <a href="/inventario/movimientos/">
+                    Movimientos
+                </a>
+
+                <hr style="
+                    border: 0;
+                    border-top: 1px solid #555;
+                    margin: 8px 4px;
+                ">
+
+                <a href="{% url 'reporte_usuarios' %}">
+                    Reportes de usuarios
+                </a>
+
+                <a href="{% url 'reporte_cobros' %}">Reportes de cobros</a>
+                <a href="{% url 'reporte_socios' %}">
+                        Reporte de socios
+                </a>
+            </div>
+
+        </div>
+
+        <!-- USUARIO -->
+
+        <span class="usuario">
+
+            Usuario:
+            {{ request.user.username }}
+
+        </span>
+
+        <!-- CERRAR SESION SEGURO -->
+
+        <form
+            method="POST"
+            action="{% url 'logout' %}"
+            class="form-logout"
+        >
+
+            {% csrf_token %}
+
+            <button type="submit" class="boton-logout">
+                Cerrar sesión
+            </button>
+
+        </form>
+
+    </nav>
+
+</header>
+
+
+<!-- ==================================================
+     CONTENIDO DE CADA PAGINA
+     ================================================== -->
+
+<main>
+
+    {% block content %}
+
+    {% endblock %}
+
+</main>
+
+
+<!-- ==================================================
+     GIMM BOT - ASISTENTE VIRTUAL
+     ================================================== -->
+
+<div id="gimm-bot-widget">
+
+    <!-- BOTON FLOTANTE -->
+
+    <button
+        id="gimm-bot-toggle"
+        type="button"
+        aria-label="Abrir asistente GIMM"
+        aria-expanded="false"
+        aria-controls="gimm-bot-ventana"
+    >
+
+        <img
+            src="{% static 'accounts/img/gimm_boot.png' %}"
+            alt="GIMM BOOT"
+             
+        >
+
+        <span class="gimm-boot-indicador"></span>
+
+    </button>
+
+    <!-- VENTANA DE CONVERSACION -->
+
+    <div
+        id="gimm-bot-ventana"
+        class="gimm-bot-oculto"
+    >
+
+        <!-- ENCABEZADO -->
+
+        <div class="gimm-bot-header">
+
+            <div class="gimm-bot-identidad">
+
+                <img
+                    src="{% static 'accounts/img/gimm_bot.png' %}"
+                    alt="GIMM BOT"
+                >
+
+                <div>
+
+                    <strong>GIMM BOT</strong>
+
+                    <small>Asistente de ayuda</small>
+
+                </div>
+
+            </div>
+
+            <button
+                id="gimm-bot-cerrar"
+                type="button"
+                aria-label="Cerrar asistente"
+            >
+                &times;
+            </button>
+
+        </div>
+
+        <!-- MENSAJES -->
+
+        <div id="gimm-bot-mensajes">
+
+            <div class="gimm-bot-mensaje bot">
+
+                ¡Hola! Soy GIMM BOT 💪
+
+                Estoy aquí para ayudarte a utilizar
+                el sistema GIMM.
+
+                ¿Qué necesitas?
+
+            </div>
+
+            <!-- OPCIONES RAPIDAS -->
+
+            <div class="gimm-bot-opciones">
+
+                <button type="button" data-tema="socios">
+                    👥 Ayuda con socios
+                </button>
+
+                <button type="button" data-tema="cobros">
+                    💳 Ayuda con cobros
+                </button>
+
+                <button type="button" data-tema="inventario">
+                    📦 Ayuda con inventario
+                </button>
+
+                <button type="button" data-tema="reportes">
+                    📊 Ayuda con reportes
+                </button>
+
+            </div>
+
+        </div>
+
+        <!-- FORMULARIO -->
+
+        <form id="gimm-bot-formulario">
+
+            <input
+                type="text"
+                id="gimm-bot-pregunta"
+                placeholder="Escribe tu pregunta..."
+                autocomplete="off"
+                maxlength="500"
+            >
+
+            <button
+                type="submit"
+                aria-label="Enviar pregunta"
+            >
+                ➤
+            </button>
+
+        </form>
+
+    </div>
+
+</div>
+
+<!-- ==================================================
+     JAVASCRIPT GIMM BOT
+     ================================================== -->
+
+<script>
+
+document.addEventListener("DOMContentLoaded", function () {
+
+    const boton = document.getElementById("gimm-bot-toggle");
+
+    const ventana = document.getElementById("gimm-bot-ventana");
+
+    const cerrar = document.getElementById("gimm-bot-cerrar");
+
+    const formulario = document.getElementById("gimm-bot-formulario");
+
+    const pregunta = document.getElementById("gimm-bot-pregunta");
+
+    const mensajes = document.getElementById("gimm-bot-mensajes");
+
+
+    /* ==========================================
+       ABRIR ASISTENTE
+       ========================================== */
+
+    boton.addEventListener("click", function () {
+
+        ventana.classList.remove("gimm-bot-oculto");
+
+        ventana.style.display = "flex";
+
+        boton.setAttribute("aria-expanded", "true");
+
+        pregunta.focus();
+
+    });
+
+
+    /* ==========================================
+       CERRAR ASISTENTE
+       ========================================== */
+
+    cerrar.addEventListener("click", function () {
+
+        ventana.classList.add("gimm-bot-oculto");
+
+        ventana.style.display = "none";
+
+        boton.setAttribute("aria-expanded", "false");
+
+    });
+
+
+    /* ==========================================
+       AGREGAR MENSAJES
+       ========================================== */
+
+    function agregarMensaje(texto, tipo) {
+
+        const mensaje = document.createElement("div");
+
+        mensaje.className = "gimm-bot-mensaje " + tipo;
+
+        mensaje.textContent = texto;
+
+        mensajes.appendChild(mensaje);
+
+        mensajes.scrollTop = mensajes.scrollHeight;
+
+    }
+
+
+    /* ==========================================
+       RESPUESTAS DE AYUDA
+       ========================================== */
+
+    const respuestas = {
+
+        socios:
+
+        "👥 MÓDULO DE SOCIOS\n\n" +
+
+        "Desde este módulo puedes:\n" +
+
+        "• Registrar nuevos socios.\n" +
+        "• Consultar información.\n" +
+        "• Editar datos personales.\n" +
+        "• Consultar el listado de socios.",
+
+
+        cobros:
+
+        "💳 MÓDULO DE COBROS\n\n" +
+
+        "Desde este módulo puedes:\n" +
+
+        "• Registrar pagos.\n" +
+        "• Consultar cobros realizados.\n" +
+        "• Generar comprobantes.\n" +
+        "• Descargar comprobantes PDF.",
+
+
+        inventario:
+
+        "📦 MÓDULO DE INVENTARIO\n\n" +
+
+        "Desde este módulo puedes:\n" +
+
+        "• Administrar productos.\n" +
+        "• Gestionar categorías.\n" +
+        "• Consultar existencias.\n" +
+        "• Registrar movimientos de inventario.",
+
+
+        reportes:
+
+        "📊 MÓDULO DE REPORTES\n\n" +
+
+        "Aquí puedes consultar los informes disponibles " +
+        "del sistema GIMM."
+
+    };
+
+
+    /* ==========================================
+       BOTONES DE AYUDA RAPIDA
+       ========================================== */
+
+    document.querySelectorAll(".gimm-bot-opciones button")
+
+        .forEach(function (botonTema) {
+
+            botonTema.addEventListener("click", function () {
+
+                const tema = this.dataset.tema;
+
+                agregarMensaje(this.textContent, "usuario");
+
+                agregarMensaje(
+
+                    respuestas[tema] ||
+                    "No tengo información sobre ese módulo.",
+
+                    "bot"
+
+                );
+
+            });
+
+        });
+
+
+    /* ==========================================
+       ENVIAR PREGUNTAS
+       ========================================== */
+
+    formulario.addEventListener("submit", function (evento) {
+
+        evento.preventDefault();
+
+        const texto = pregunta.value.trim();
+
+        if (!texto) {
+            return;
+        }
+
+        agregarMensaje(texto, "usuario");
+
+        pregunta.value = "";
+
+        agregarMensaje(
+
+            "¡Gracias por tu pregunta! 💪\n\n" +
+
+            "Actualmente estoy en mi versión inicial de ayuda. " +
+
+            "Pronto podré responder consultas más específicas " +
+            "sobre GIMM.",
+
+            "bot"
+
+        );
+
+        pregunta.focus();
+
+    });
+
+});
+
+
+/* ==========================================
+   MENU DESPLEGABLE INVENTARIO
+   ========================================== */
+
+function mostrarMenuInventario() {
+
+    const menu = document.getElementById("menuInventario");
+
+    menu.classList.toggle("abierto");
+
+}
+
+
+/* ==========================================
+   CERRAR MENU AL HACER CLIC FUERA
+   ========================================== */
+
+document.addEventListener("click", function (event) {
+
+    const menu = document.getElementById("menuInventario");
+
+    if (menu && !menu.contains(event.target)) {
+
+        menu.classList.remove("abierto");
+
+    }
+
+});
+
+</script>
+
+
+</body>
+
+</html>
