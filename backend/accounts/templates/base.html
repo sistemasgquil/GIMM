@@ -503,6 +503,34 @@
             }
         }
 
+    /* Efecto flash al pulsar Entrenamientos */
+#menuEntrenamientos .boton-menu {
+    position: relative;
+    overflow: hidden;
+    transition: background-color 0.25s ease, transform 0.2s ease;
+}
+
+#menuEntrenamientos .boton-menu.flash {
+    animation: flashEntrenamientos 0.45s ease;
+}
+
+@keyframes flashEntrenamientos {
+    0% {
+        background-color: #ffffff;
+        color: #1e293b;
+        transform: scale(1);
+    }
+    40% {
+        background-color: #60a5fa;
+        color: #ffffff;
+        transform: scale(1.03);
+    }
+    100% {
+        background-color: inherit;
+        color: inherit;
+        transform: scale(1);
+    }
+}
     </style>
 
 </head>
@@ -536,6 +564,41 @@
         <a href="{% url 'lista_cobros' %}">
             + Cobros
         </a>
+        
+        <!-- ENTRENAMIENTOS -->
+
+    <div class="menu-desplegable" id="menuEntrenamientos">
+
+        <button
+            type="button"
+            class="boton-menu"
+            onclick="mostrarMenuEntrenamientos()"
+        >
+            + Entrenamientos
+            <span class="flecha">▼</span>
+        </button>
+
+        <div class="submenu">
+
+            <a href="{% url 'lista_entrenamientos' %}">
+                Tipos de entrenamiento
+            </a>
+
+            <a href="{% url 'nuevo_entrenamiento' %}">
+                Nuevo entrenamiento
+            </a>
+
+            <a href="{% url 'nueva_programacion' %}">
+                Programar horarios
+            </a>
+
+            <a href="{% url 'calendario_entrenamientos' %}">
+                Calendario
+            </a>
+
+        </div>
+
+    </div>
 
         <!-- INVENTARIO -->
 
@@ -586,9 +649,35 @@
                 <a href="{% url 'reporte_inventario' %}">
                     Reporte de inventario
                 </a>
+                
+                <a href="{% url 'reporte_entrenamientos' %}">Reporte de entrenamientos</a>
+
             </div>
 
         </div>
+
+                <!-- ADMINISTRACION DE USUARIOS -->
+
+        {% if request.user.is_superuser or request.user.profile.role == 'ADMIN' and request.user.profile.active %}
+        <div class="menu-desplegable" id="menuAdministracion">
+
+            <button
+                type="button"
+                class="boton-menu"
+                onclick="mostrarMenuAdministracion()"
+            >
+                + Administración
+                <span class="flecha">▼</span>
+            </button>
+
+            <div class="submenu">
+                <a href="{% url 'lista_usuarios' %}">
+                    Mantenimiento de usuarios
+                </a>
+            </div>
+
+        </div>
+        {% endif %}
 
         <!-- USUARIO -->
 
@@ -951,6 +1040,7 @@ document.addEventListener("DOMContentLoaded", function () {
 });
 
 
+
 /* ==========================================
    MENU DESPLEGABLE INVENTARIO
    ========================================== */
@@ -962,7 +1052,30 @@ function mostrarMenuInventario() {
     menu.classList.toggle("abierto");
 
 }
+/* ==========================================
+    ............. MENU ENTRENAMIENTO ............
+function mostrarMenuEntrenamientos() {
+    const menu = document.getElementById("menuEntrenamientos");
+    menu.classList.toggle("abierto");
+}
+   ========================================== */
+    function mostrarMenuEntrenamientos() {
+    const menu = document.getElementById("menuEntrenamientos");
+    const boton = menu.querySelector(".boton-menu");
 
+    // Activar efecto flash
+    boton.classList.remove("flash");
+    void boton.offsetWidth;
+    boton.classList.add("flash");
+
+    // Desplegar o cerrar el menú
+    menu.classList.toggle("abierto");
+
+    // Retirar la animación al terminar
+    setTimeout(() => {
+        boton.classList.remove("flash");
+    }, 500);
+}
 
 /* ==========================================
    CERRAR MENU AL HACER CLIC FUERA
@@ -979,6 +1092,28 @@ document.addEventListener("click", function (event) {
     }
 
 });
+
+document.addEventListener("click", function (event) {
+
+    const menuInventario = document.getElementById("menuInventario");
+    const menuEntrenamientos = document.getElementById("menuEntrenamientos");
+
+    if (menuInventario && !menuInventario.contains(event.target)) {
+        menuInventario.classList.remove("abierto");
+    }
+
+    if (menuEntrenamientos && !menuEntrenamientos.contains(event.target)) {
+        menuEntrenamientos.classList.remove("abierto");
+    }
+
+});
+    function mostrarMenuAdministracion() {
+    const menu = document.getElementById('menuAdministracion');
+
+    if (menu) {
+        menu.classList.toggle('abierto');
+    }
+}
 
 </script>
 

@@ -1,0 +1,159 @@
+{% extends 'base.html' %}
+
+{% block title %}Mantenimiento de usuarios - GIMM{% endblock %}
+
+{% block content %}
+<style>
+    .usuarios-contenedor { max-width: 1250px; margin: auto; }
+    .usuarios-cabecera {
+        display: flex; justify-content: space-between;
+        align-items: center; flex-wrap: wrap; gap: 15px;
+        margin-bottom: 22px;
+    }
+    .usuarios-cabecera h2 { color: #183153; margin: 0; }
+    .usuarios-panel {
+        background: white; padding: 22px; border-radius: 12px;
+        box-shadow: 0 3px 14px rgba(0,0,0,.09);
+        margin-bottom: 20px;
+    }
+    .usuarios-filtros {
+        display: flex; gap: 10px; flex-wrap: wrap;
+        margin-bottom: 18px;
+    }
+    .usuarios-filtros input, .usuarios-filtros select {
+        padding: 10px; border: 1px solid #ced4da;
+        border-radius: 7px; min-width: 160px;
+    }
+    .usuarios-tabla { width: 100%; border-collapse: collapse; }
+    .usuarios-tabla th, .usuarios-tabla td {
+        padding: 12px 10px; border-bottom: 1px solid #e5e7eb;
+        text-align: left;
+    }
+    .usuarios-tabla th { background: #edf3fa; color: #183153; }
+    .usuarios-acciones { display: flex; gap: 6px; flex-wrap: wrap; }
+    .u-btn {
+        display: inline-block; padding: 8px 12px; border-radius: 6px;
+        border: 0; text-decoration: none; cursor: pointer;
+        font-size: 13px; color: white;
+    }
+    .u-azul { background: #0d6efd; }
+    .u-verde { background: #198754; }
+    .u-rojo { background: #dc3545; }
+    .u-gris { background: #6c757d; }
+    .u-badge { padding: 5px 9px; border-radius: 15px; font-size: 12px; }
+    .u-activo { background: #d1e7dd; color: #0f5132; }
+    .u-inactivo { background: #f8d7da; color: #842029; }
+    .usuarios-resumen { color: #64748b; margin-bottom: 15px; }
+    .usuarios-mensaje {
+        padding: 12px; margin-bottom: 12px; border-radius: 7px;
+        background: #e9f2ff; color: #174477;
+    }
+    @media(max-width: 750px) {
+        .usuarios-tabla { min-width: 850px; }
+        .usuarios-tabla-contenedor { overflow-x: auto; }
+    }
+</style>
+
+<div class="usuarios-contenedor">
+    <div class="usuarios-cabecera">
+        <div>
+            <h2>👥 Mantenimiento de usuarios</h2>
+            <p>Administración de administradores, recepción y entrenadores.</p>
+        </div>
+        <a href="{% url 'nuevo_usuario' %}" class="u-btn u-verde">
+            + Nuevo usuario
+        </a>
+    </div>
+
+    {% for message in messages %}
+        <div class="usuarios-mensaje">{{ message }}</div>
+    {% endfor %}
+
+    <div class="usuarios-panel">
+        <div class="usuarios-resumen">
+            Usuarios registrados: <strong>{{ total_usuarios }}</strong>
+        </div>
+
+        <form method="GET" class="usuarios-filtros">
+            <input type="text" name="buscar" placeholder="Buscar usuario..."
+                   value="{{ buscar }}">
+
+            <select name="rol">
+                <option value="">Todos los roles</option>
+                {% for codigo, nombre in roles %}
+                    <option value="{{ codigo }}"
+                        {% if rol_seleccionado == codigo %}selected{% endif %}>
+                        {{ nombre }}
+                    </option>
+                {% endfor %}
+            </select>
+
+            <select name="estado">
+                <option value="">Todos los estados</option>
+                <option value="activo" {% if estado_seleccionado == 'activo' %}selected{% endif %}>Activos</option>
+                <option value="inactivo" {% if estado_seleccionado == 'inactivo' %}selected{% endif %}>Inactivos</option>
+            </select>
+
+            <button class="u-btn u-azul" type="submit">Buscar</button>
+            <a href="{% url 'lista_usuarios' %}" class="u-btn u-gris">Limpiar</a>
+        </form>
+
+        <div class="usuarios-tabla-contenedor">
+            <table class="usuarios-tabla">
+                <thead>
+                    <tr>
+                        <th>Usuario</th>
+                        <th>Nombres</th>
+                        <th>Apellidos</th>
+                        <th>Correo</th>
+                        <th>Teléfono</th>
+                        <th>Rol</th>
+                        <th>Estado</th>
+                        <th>Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for u in usuarios %}
+                    <tr>
+                        <td>{{ u.username }}</td>
+                        <td>{{ u.first_name|default:"-" }}</td>
+                        <td>{{ u.last_name|default:"-" }}</td>
+                        <td>{{ u.email|default:"-" }}</td>
+                        <td>{{ u.profile.phone|default:"-" }}</td>
+                        <td>{{ u.profile.get_role_display|default:"Sin perfil" }}</td>
+                        <td>
+                            {% if u.is_active and u.profile.active %}
+                                <span class="u-badge u-activo">Activo</span>
+                            {% else %}
+                                <span class="u-badge u-inactivo">Inactivo</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <div class="usuarios-acciones">
+                                <a href="{% url 'editar_usuario' u.pk %}" class="u-btn u-azul">Editar</a>
+                                <a href="{% url 'cambiar_password_usuario' u.pk %}" class="u-btn u-gris">Contraseña</a>
+
+                                {% if u.pk != request.user.pk %}
+                                <form method="POST" action="{% url 'cambiar_estado_usuario' u.pk %}"
+                                      onsubmit="return confirm('¿Deseas cambiar el estado de este usuario?');">
+                                    {% csrf_token %}
+                                    <button type="submit"
+                                            class="u-btn {% if u.is_active and u.profile.active %}u-rojo{% else %}u-verde{% endif %}">
+                                        {% if u.is_active and u.profile.active %}Desactivar{% else %}Activar{% endif %}
+                                    </button>
+                                </form>
+                                {% endif %}
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="8">No se encontraron usuarios.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

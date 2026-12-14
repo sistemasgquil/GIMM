@@ -1,5 +1,5 @@
 import logging
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal, InvalidOperation
 
 from django.contrib import messages
@@ -9,7 +9,7 @@ from django.contrib.auth.models import User
 from django.core.mail import EmailMessage
 from django.db import transaction
 from django.db.models import Q, Sum, Count
-from django.http import HttpResponse
+from django.http import HttpResponse, HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
 
@@ -19,12 +19,18 @@ from weasyprint import HTML
 from django.utils import timezone
 
 from .models import (
+    Profile,
     Socio,
     Cobro,
     TipoArticulo,
     CategoriaArticulo,
     Producto,
     MovimientoInventario,
+    Entrenamiento,
+    ProgramacionRecurrente,
+    HorarioEntrenamiento,
+    AsignacionSocio,
+    AsistenciaEntrenamiento,
 )
 
 logger = logging.getLogger(__name__)
@@ -2517,5 +2523,1102 @@ def reporte_inventario(request):
     return render(
         request,
         'reportes/inventario.html',
+        contexto,
+    )
+# ==========================================================
+# MODULO DE ENTRENAMIENTOS
+# ==========================================================
+
+def generar_sesiones_programadas(programacion):
+    """
+    Genera sesiones futuras hasta cubrir ocho semanas.
+    No duplica sesiones ya existentes.
+    No modifica sesiones pasadas ni asistencias.
+    """
+
+    hoy = timezone.localdate()
+
+    limite = max(
+        hoy + timedelta(weeks=8),
+        programacion.fecha_inicio
+    )
+
+    if programacion.fecha_fin:
+        limite = min(limite, programacion.fecha_fin)
+
+    fecha_actual = max(programacion.fecha_inicio, hoy)
+    creadas = 0
+
+    while fecha_actual <= limite:
+
+        semanas_transcurridas = (
+            fecha_actual - programacion.fecha_inicio
+        ).days // 7
+
+        semana_valida = (
+            semanas_transcurridas % programacion.intervalo_semanas == 0
+        )
+
+        if (
+            semana_valida
+            and fecha_actual.weekday() in programacion.dias_semana
+        ):
+            _, creada = HorarioEntrenamiento.objects.get_or_create(
+                programacion=programacion,
+                fecha=fecha_actual,
+                defaults={
+                    'entrenamiento': programacion.entrenamiento,
+                    'hora_inicio': programacion.hora_inicio,
+                    'hora_fin': programacion.hora_fin,
+                    'estado': 'PROGRAMADO',
+                }
+            )
+
+            if creada:
+                creadas += 1
+
+        fecha_actual += timedelta(days=1)
+
+    return creadas
+
+
+@login_required
+def lista_entrenamientos(request):
+
+    entrenamientos = Entrenamiento.objects.select_related(
+        'instructor'
+    ).order_by('nombre')
+
+    return render(
+        request,
+        'accounts/entrenamientos/lista.html',
+        {
+            'entrenamientos': entrenamientos,
+        }
+    )
+
+
+@login_required
+def nuevo_entrenamiento(request):
+
+    instructores = User.objects.filter(
+        is_active=True
+    ).order_by('username')
+
+    if request.method == 'POST':
+
+        nombre = request.POST.get('nombre', '').strip()
+        descripcion = request.POST.get('descripcion', '').strip()
+        instructor_id = request.POST.get('instructor', '').strip()
+        capacidad_texto = request.POST.get('capacidad', '0').strip()
+
+        if not nombre:
+            messages.error(request, 'El nombre del entrenamiento es obligatorio.')
+
+        else:
+            try:
+                capacidad = int(capacidad_texto)
+
+                if capacidad < 0:
+                    raise ValueError
+
+                instructor = None
+
+                if instructor_id:
+                    instructor = get_object_or_404(
+                        User,
+                        pk=instructor_id,
+                        is_active=True
+                    )
+
+                Entrenamiento.objects.create(
+                    nombre=nombre,
+                    descripcion=descripcion,
+                    instructor=instructor,
+                    capacidad=capacidad,
+                )
+
+                messages.success(
+                    request,
+                    'Entrenamiento registrado correctamente.'
+                )
+
+                return redirect('lista_entrenamientos')
+
+            except ValueError:
+                messages.error(
+                    request,
+                    'La capacidad debe ser un número entero igual o mayor que cero.'
+                )
+
+    return render(
+        request,
+        'accounts/entrenamientos/nuevo.html',
+        {
+            'instructores': instructores,
+        }
+    )
+
+
+@login_required
+def nueva_programacion(request):
+
+    entrenamientos = Entrenamiento.objects.filter(
+        activo=True
+    ).order_by('nombre')
+
+    dias = [
+        (0, 'Lunes'),
+        (1, 'Martes'),
+        (2, 'Miércoles'),
+        (3, 'Jueves'),
+        (4, 'Viernes'),
+        (5, 'Sábado'),
+        (6, 'Domingo'),
+    ]
+
+    if request.method == 'POST':
+
+        try:
+            entrenamiento = get_object_or_404(
+                Entrenamiento,
+                pk=request.POST.get('entrenamiento'),
+                activo=True
+            )
+
+            fecha_inicio = date.fromisoformat(
+                request.POST.get('fecha_inicio', '')
+            )
+
+            fecha_fin_texto = request.POST.get('fecha_fin', '').strip()
+
+            fecha_fin = (
+                date.fromisoformat(fecha_fin_texto)
+                if fecha_fin_texto else None
+            )
+
+            hora_inicio = request.POST.get('hora_inicio', '')
+            hora_fin = request.POST.get('hora_fin', '')
+
+            dias_semana = [
+                int(dia)
+                for dia in request.POST.getlist('dias_semana')
+            ]
+
+            intervalo = int(
+                request.POST.get('intervalo_semanas', '1')
+            )
+
+            programacion = ProgramacionRecurrente(
+                entrenamiento=entrenamiento,
+                fecha_inicio=fecha_inicio,
+                fecha_fin=fecha_fin,
+                dias_semana=dias_semana,
+                hora_inicio=hora_inicio,
+                hora_fin=hora_fin,
+                intervalo_semanas=intervalo,
+            )
+
+            programacion.full_clean()
+            programacion.save()
+
+            creadas = generar_sesiones_programadas(programacion)
+
+            messages.success(
+                request,
+                f'Programación creada correctamente. '
+                f'Se generaron {creadas} sesiones.'
+            )
+
+            return redirect('calendario_entrenamientos')
+
+        except (ValueError, TypeError):
+            messages.error(
+                request,
+                'Revisa las fechas, horarios e intervalo ingresados.'
+            )
+
+        except Exception as error:
+            from django.core.exceptions import ValidationError
+
+            if isinstance(error, ValidationError):
+                messages.error(
+                    request,
+                    ' '.join(error.messages)
+                )
+            else:
+                logger.exception(
+                    'Error al crear programación de entrenamiento'
+                )
+                messages.error(
+                    request,
+                    'No se pudo guardar la programación. Revisa los datos.'
+                )
+
+    return render(
+        request,
+        'accounts/entrenamientos/programacion.html',
+        {
+            'entrenamientos': entrenamientos,
+            'dias': dias,
+        }
+    )
+
+
+@login_required
+def calendario_entrenamientos(request):
+
+    programaciones = ProgramacionRecurrente.objects.filter(
+        activo=True
+    ).select_related('entrenamiento')
+
+    for programacion in programaciones:
+        generar_sesiones_programadas(programacion)
+
+    hoy = timezone.localdate()
+
+    sesiones = HorarioEntrenamiento.objects.filter(
+        eliminada=False,
+        fecha__gte=hoy - timedelta(days=7),
+        fecha__lte=hoy + timedelta(weeks=8)
+    ).select_related(
+        'entrenamiento',
+        'entrenamiento__instructor',
+    ).order_by(
+        'fecha',
+        'hora_inicio'
+    )
+
+    return render(
+        request,
+        'accounts/entrenamientos/calendario.html',
+        {
+            'sesiones': sesiones,
+            'hoy': hoy,
+        }
+    )
+
+# ==========================================================
+# ASIGNACIONES Y ASISTENCIA DE ENTRENAMIENTOS
+# ==========================================================
+
+@login_required
+def gestionar_sesion(request, horario_id):
+    horario = get_object_or_404(
+        HorarioEntrenamiento.objects.select_related(
+            'entrenamiento',
+            'entrenamiento__instructor',
+        ),
+        pk=horario_id,
+    )
+
+    if request.method == 'POST':
+        accion = request.POST.get('accion')
+
+        # --------------------------------------------------
+        # ASIGNAR SOCIOS
+        # --------------------------------------------------
+        if accion == 'asignar':
+            if horario.estado != 'PROGRAMADO':
+                messages.error(
+                    request,
+                    'Solo se pueden asignar socios a sesiones programadas.'
+                )
+                return redirect('gestionar_sesion', horario_id=horario.pk)
+
+            socios_ids = request.POST.getlist('socios')
+
+            if not socios_ids:
+                messages.warning(request, 'Selecciona al menos un socio.')
+                return redirect('gestionar_sesion', horario_id=horario.pk)
+
+            asignados = 0
+            duplicados = 0
+            sin_cupo = 0
+
+            with transaction.atomic():
+                horario_bloqueado = (
+                    HorarioEntrenamiento.objects
+                    .select_for_update()
+                    .get(pk=horario.pk)
+                )
+
+                for socio in Socio.objects.filter(
+                    pk__in=socios_ids,
+                    activo=True,
+                ):
+                    asignacion = (
+                        AsignacionSocio.objects
+                        .select_for_update()
+                        .filter(horario=horario_bloqueado, socio=socio)
+                        .first()
+                    )
+
+                    if asignacion and asignacion.estado == 'ACTIVA':
+                        duplicados += 1
+                        continue
+
+                    inscritos = AsignacionSocio.objects.filter(
+                        horario=horario_bloqueado,
+                        estado='ACTIVA',
+                    ).count()
+
+                    capacidad = horario_bloqueado.entrenamiento.capacidad
+
+                    if capacidad > 0 and inscritos >= capacidad:
+                        sin_cupo += 1
+                        continue
+
+                    if asignacion:
+                        asignacion.estado = 'ACTIVA'
+                        asignacion.observacion = ''
+                        asignacion.save(
+                            update_fields=['estado', 'observacion']
+                        )
+                    else:
+                        AsignacionSocio.objects.create(
+                            horario=horario_bloqueado,
+                            socio=socio,
+                        )
+
+                    asignados += 1
+
+            if asignados:
+                messages.success(
+                    request,
+                    f'Se asignaron {asignados} socio(s) correctamente.'
+                )
+            if duplicados:
+                messages.info(
+                    request,
+                    f'{duplicados} socio(s) ya estaban inscritos.'
+                )
+            if sin_cupo:
+                messages.warning(
+                    request,
+                    f'No se asignaron {sin_cupo} socio(s) porque no hay cupos.'
+                )
+
+            return redirect('gestionar_sesion', horario_id=horario.pk)
+
+        # --------------------------------------------------
+        # CANCELAR INSCRIPCIÓN
+        # --------------------------------------------------
+        elif accion == 'cancelar':
+            asignacion_id = request.POST.get('asignacion_id')
+
+            asignacion = get_object_or_404(
+                AsignacionSocio,
+                pk=asignacion_id,
+                horario=horario,
+            )
+
+            asignacion.estado = 'CANCELADA'
+            asignacion.save(update_fields=['estado'])
+
+            messages.success(
+                request,
+                f'Se canceló la inscripción de {asignacion.socio}. '
+                'El historial se conserva.'
+            )
+
+            return redirect('gestionar_sesion', horario_id=horario.pk)
+
+        # --------------------------------------------------
+        # REGISTRAR ASISTENCIA
+        # --------------------------------------------------
+        elif accion == 'asistencia':
+            if horario.estado == 'CANCELADO':
+                messages.error(
+                    request,
+                    'No se puede registrar asistencia en una sesión cancelada.'
+                )
+                return redirect('gestionar_sesion', horario_id=horario.pk)
+
+            estados_validos = {
+                'PRESENTE',
+                'AUSENTE',
+                'TARDANZA',
+                'JUSTIFICADO',
+            }
+
+            with transaction.atomic():
+                asignaciones = AsignacionSocio.objects.filter(
+                    horario=horario,
+                    estado='ACTIVA',
+                )
+
+                for asignacion in asignaciones:
+                    estado = request.POST.get(
+                        f'estado_{asignacion.pk}',
+                        'PRESENTE',
+                    )
+
+                    if estado not in estados_validos:
+                        continue
+
+                    observacion = request.POST.get(
+                        f'observacion_{asignacion.pk}',
+                        '',
+                    ).strip()
+
+                    AsistenciaEntrenamiento.objects.update_or_create(
+                        asignacion=asignacion,
+                        defaults={
+                            'estado': estado,
+                            'observacion': observacion,
+                        },
+                    )
+
+            messages.success(
+                request,
+                'La asistencia se guardó correctamente.'
+            )
+
+            return redirect('gestionar_sesion', horario_id=horario.pk)
+
+    # ------------------------------------------------------
+    # INFORMACIÓN PARA LA PLANTILLA
+    # ------------------------------------------------------
+    asignaciones = (
+        AsignacionSocio.objects
+        .filter(horario=horario)
+        .select_related('socio', 'asistencia')
+        .order_by('socio__apellidos', 'socio__nombres')
+    )
+
+    inscritos = asignaciones.filter(estado='ACTIVA').count()
+    capacidad = horario.entrenamiento.capacidad
+
+    if capacidad > 0:
+        cupos_disponibles = max(capacidad - inscritos, 0)
+    else:
+        cupos_disponibles = None
+
+    socios_disponibles = Socio.objects.filter(
+        activo=True,
+    ).exclude(
+        asignaciones_entrenamiento__horario=horario,
+        asignaciones_entrenamiento__estado='ACTIVA',
+    ).order_by('apellidos', 'nombres')
+
+    return render(
+        request,
+        'accounts/entrenamientos/gestionar_sesion.html',
+        {
+            'sesion': horario,
+            'asignaciones': asignaciones,
+            'socios_disponibles': socios_disponibles,
+            'inscritos': inscritos,
+            'capacidad': capacidad,
+            'cupos_disponibles': cupos_disponibles,
+        }
+    )
+
+
+# ==========================================================
+# MANTENIMIENTO DE USUARIOS GIMM
+# ==========================================================
+
+from functools import wraps
+from django.views.decorators.http import require_POST
+
+
+def solo_administrador(vista):
+    @wraps(vista)
+    @login_required
+    def protegida(request, *args, **kwargs):
+        perfil = getattr(request.user, 'profile', None)
+
+        autorizado = (
+            request.user.is_superuser
+            or (
+                perfil is not None
+                and perfil.role == 'ADMIN'
+                and perfil.active
+            )
+        )
+
+        if not autorizado:
+            return HttpResponseForbidden(
+                'No tienes permisos para administrar usuarios.'
+            )
+
+        return vista(request, *args, **kwargs)
+
+    return protegida
+
+
+def total_administradores_activos():
+    return User.objects.filter(
+        is_active=True,
+        profile__active=True,
+        profile__role='ADMIN',
+    ).count()
+
+
+@solo_administrador
+def lista_usuarios(request):
+    usuarios = User.objects.select_related(
+        'profile'
+    ).all().order_by('username')
+
+    buscar = request.GET.get('buscar', '').strip()
+    rol = request.GET.get('rol', '').strip()
+    estado = request.GET.get('estado', '').strip()
+
+    if buscar:
+        usuarios = usuarios.filter(
+            Q(username__icontains=buscar)
+            | Q(first_name__icontains=buscar)
+            | Q(last_name__icontains=buscar)
+            | Q(email__icontains=buscar)
+            | Q(profile__phone__icontains=buscar)
+        )
+
+    if rol in ['ADMIN', 'RECEPTION', 'INSTRUCTOR']:
+        usuarios = usuarios.filter(profile__role=rol)
+
+    if estado == 'activo':
+        usuarios = usuarios.filter(
+            is_active=True,
+            profile__active=True,
+        )
+    elif estado == 'inactivo':
+        usuarios = usuarios.filter(
+            Q(is_active=False) | Q(profile__active=False)
+        )
+
+    return render(
+        request,
+        'accounts/usuarios/lista.html',
+        {
+            'usuarios': usuarios,
+            'buscar': buscar,
+            'rol_seleccionado': rol,
+            'estado_seleccionado': estado,
+            'total_usuarios': User.objects.count(),
+            'roles': Profile.ROLE_CHOICES,
+        },
+    )
+
+
+@solo_administrador
+def nuevo_usuario(request):
+    if request.method == 'POST':
+        username = request.POST.get('username', '').strip()
+        nombres = request.POST.get('first_name', '').strip()
+        apellidos = request.POST.get('last_name', '').strip()
+        email = request.POST.get('email', '').strip()
+        telefono = request.POST.get('phone', '').strip()
+        rol = request.POST.get('role', 'RECEPTION')
+        password1 = request.POST.get('password1', '')
+        password2 = request.POST.get('password2', '')
+
+        if not all([username, nombres, apellidos, password1, password2]):
+            messages.error(request, 'Completa los campos obligatorios.')
+        elif User.objects.filter(username__iexact=username).exists():
+            messages.error(request, 'Ese nombre de usuario ya existe.')
+        elif rol not in dict(Profile.ROLE_CHOICES):
+            messages.error(request, 'El rol seleccionado no es válido.')
+        elif len(password1) < 8:
+            messages.error(request, 'La contraseña debe tener al menos 8 caracteres.')
+        elif password1 != password2:
+            messages.error(request, 'Las contraseñas no coinciden.')
+        else:
+            with transaction.atomic():
+                usuario = User.objects.create_user(
+                    username=username,
+                    password=password1,
+                    first_name=nombres,
+                    last_name=apellidos,
+                    email=email,
+                )
+
+                Profile.objects.create(
+                    user=usuario,
+                    phone=telefono,
+                    role=rol,
+                    active=True,
+                )
+
+            messages.success(request, 'Usuario creado correctamente.')
+            return redirect('lista_usuarios')
+
+    return render(
+        request,
+        'accounts/usuarios/formulario.html',
+        {
+            'modo': 'nuevo',
+            'roles': Profile.ROLE_CHOICES,
+        },
+    )
+
+
+@solo_administrador
+def editar_usuario(request, usuario_id):
+    usuario = get_object_or_404(User, pk=usuario_id)
+    perfil, _ = Profile.objects.get_or_create(user=usuario)
+
+    if request.method == 'POST':
+        username = request.POST.get('username', '').strip()
+        nombres = request.POST.get('first_name', '').strip()
+        apellidos = request.POST.get('last_name', '').strip()
+        email = request.POST.get('email', '').strip()
+        telefono = request.POST.get('phone', '').strip()
+        rol = request.POST.get('role', '')
+
+        if not all([username, nombres, apellidos]):
+            messages.error(request, 'Completa los campos obligatorios.')
+        elif User.objects.filter(
+            username__iexact=username
+        ).exclude(pk=usuario.pk).exists():
+            messages.error(request, 'Ese nombre de usuario ya pertenece a otra cuenta.')
+        elif rol not in dict(Profile.ROLE_CHOICES):
+            messages.error(request, 'El rol seleccionado no es válido.')
+        elif (
+            perfil.role == 'ADMIN'
+            and rol != 'ADMIN'
+            and usuario.is_active
+            and perfil.active
+            and total_administradores_activos() <= 1
+        ):
+            messages.error(request, 'No puedes quitar el rol al último administrador activo.')
+        elif usuario.pk == request.user.pk and rol != 'ADMIN':
+            messages.error(request, 'No puedes quitarte tu propio rol de administrador.')
+        else:
+            usuario.username = username
+            usuario.first_name = nombres
+            usuario.last_name = apellidos
+            usuario.email = email
+            usuario.save()
+
+            perfil.phone = telefono
+            perfil.role = rol
+            perfil.save()
+
+            messages.success(request, 'Usuario actualizado correctamente.')
+            return redirect('lista_usuarios')
+
+    return render(
+        request,
+        'accounts/usuarios/formulario.html',
+        {
+            'modo': 'editar',
+            'usuario': usuario,
+            'perfil': perfil,
+            'roles': Profile.ROLE_CHOICES,
+        },
+    )
+
+
+@solo_administrador
+@require_POST
+def cambiar_estado_usuario(request, usuario_id):
+    usuario = get_object_or_404(User, pk=usuario_id)
+    perfil, _ = Profile.objects.get_or_create(user=usuario)
+
+    if usuario.pk == request.user.pk:
+        messages.error(request, 'No puedes desactivar tu propia cuenta.')
+    elif (
+        usuario.is_active
+        and perfil.active
+        and perfil.role == 'ADMIN'
+        and total_administradores_activos() <= 1
+    ):
+        messages.error(request, 'No puedes desactivar al último administrador activo.')
+    else:
+        nuevo_estado = not (usuario.is_active and perfil.active)
+        usuario.is_active = nuevo_estado
+        usuario.save(update_fields=['is_active'])
+
+        perfil.active = nuevo_estado
+        perfil.save(update_fields=['active'])
+
+        messages.success(
+            request,
+            'Usuario activado correctamente.' if nuevo_estado
+            else 'Usuario desactivado correctamente.'
+        )
+
+    return redirect('lista_usuarios')
+
+
+@solo_administrador
+def cambiar_password_usuario(request, usuario_id):
+    usuario = get_object_or_404(User, pk=usuario_id)
+
+    if request.method == 'POST':
+        password1 = request.POST.get('password1', '')
+        password2 = request.POST.get('password2', '')
+
+        if len(password1) < 8:
+            messages.error(request, 'La contraseña debe tener al menos 8 caracteres.')
+        elif password1 != password2:
+            messages.error(request, 'Las contraseñas no coinciden.')
+        else:
+            usuario.set_password(password1)
+            usuario.save(update_fields=['password'])
+            messages.success(request, 'Contraseña actualizada correctamente.')
+            return redirect('lista_usuarios')
+
+    return render(
+        request,
+        'accounts/usuarios/password.html',
+        {'usuario': usuario},
+    )
+# ==========================================================
+# ELIMINAR SESION DEL CALENDARIO
+# ==========================================================
+
+@login_required
+@require_POST
+def eliminar_sesion(request, horario_id):
+
+    horario = get_object_or_404(
+        HorarioEntrenamiento,
+        pk=horario_id,
+        eliminada=False,
+    )
+
+    horario.eliminada = True
+    horario.save(update_fields=['eliminada'])
+
+    messages.success(
+        request,
+        'La sesión fue eliminada del calendario correctamente.'
+    )
+
+    return redirect('calendario_entrenamientos')
+
+# ==========================================================
+# REPORTE DE ENTRENAMIENTOS
+# ==========================================================
+
+@login_required
+def reporte_entrenamientos(request):
+
+    from django.db.models import Prefetch
+
+    fecha_desde = request.GET.get('fecha_desde', '').strip()
+    fecha_hasta = request.GET.get('fecha_hasta', '').strip()
+    entrenamiento_id = request.GET.get('entrenamiento', '').strip()
+    instructor_id = request.GET.get('instructor', '').strip()
+
+    sesiones = HorarioEntrenamiento.objects.filter(
+        eliminada=False
+    ).select_related(
+        'entrenamiento',
+        'entrenamiento__instructor',
+    ).prefetch_related(
+        Prefetch(
+            'asignaciones',
+            queryset=AsignacionSocio.objects.filter(
+                estado='ACTIVA'
+            ).select_related(
+                'socio',
+                'asistencia',
+            )
+        )
+    )
+
+    if fecha_desde:
+        try:
+            date_desde = date.fromisoformat(fecha_desde)
+            sesiones = sesiones.filter(fecha__gte=date_desde)
+        except ValueError:
+            fecha_desde = ''
+
+    if fecha_hasta:
+        try:
+            date_hasta = date.fromisoformat(fecha_hasta)
+            sesiones = sesiones.filter(fecha__lte=date_hasta)
+        except ValueError:
+            fecha_hasta = ''
+
+    if entrenamiento_id:
+        sesiones = sesiones.filter(
+            entrenamiento_id=entrenamiento_id
+        )
+
+    if instructor_id:
+        sesiones = sesiones.filter(
+            entrenamiento__instructor_id=instructor_id
+        )
+
+    sesiones = list(sesiones.order_by('fecha', 'hora_inicio'))
+
+    detalle = []
+
+    total_inscritos = 0
+    total_presentes = 0
+    total_ausentes = 0
+    total_tardanzas = 0
+    total_justificados = 0
+    total_pendientes = 0
+
+    for sesion in sesiones:
+
+        asignaciones = list(sesion.asignaciones.all())
+
+        conteos = {
+            'PRESENTE': 0,
+            'AUSENTE': 0,
+            'TARDANZA': 0,
+            'JUSTIFICADO': 0,
+            'PENDIENTE': 0,
+        }
+
+        socios = []
+
+        for asignacion in asignaciones:
+
+            asistencia = getattr(asignacion, 'asistencia', None)
+
+            estado = (
+                asistencia.estado
+                if asistencia else 'PENDIENTE'
+            )
+
+            if estado not in conteos:
+                estado = 'PENDIENTE'
+
+            conteos[estado] += 1
+
+            socios.append({
+                'nombre': (
+                    f'{asignacion.socio.apellidos} '
+                    f'{asignacion.socio.nombres}'
+                ),
+                'cedula': asignacion.socio.cedula,
+                'estado': estado,
+                'observacion': (
+                    asistencia.observacion
+                    if asistencia else ''
+                ),
+            })
+
+        inscritos = len(asignaciones)
+
+        total_inscritos += inscritos
+        total_presentes += conteos['PRESENTE']
+        total_ausentes += conteos['AUSENTE']
+        total_tardanzas += conteos['TARDANZA']
+        total_justificados += conteos['JUSTIFICADO']
+        total_pendientes += conteos['PENDIENTE']
+
+        detalle.append({
+            'sesion': sesion,
+            'socios': socios,
+            'inscritos': inscritos,
+            'presentes': conteos['PRESENTE'],
+            'ausentes': conteos['AUSENTE'],
+            'tardanzas': conteos['TARDANZA'],
+            'justificados': conteos['JUSTIFICADO'],
+            'pendientes': conteos['PENDIENTE'],
+        })
+
+    total_sesiones = len(sesiones)
+
+    total_realizadas = sum(
+        1 for s in sesiones if s.estado == 'REALIZADO'
+    )
+
+    total_programadas = sum(
+        1 for s in sesiones if s.estado == 'PROGRAMADO'
+    )
+
+    total_canceladas = sum(
+        1 for s in sesiones if s.estado == 'CANCELADO'
+    )
+
+    entrenamientos = Entrenamiento.objects.filter(
+        activo=True
+    ).order_by('nombre')
+
+    instructores = User.objects.filter(
+        is_active=True,
+        entrenamientos_asignados__isnull=False,
+    ).distinct().order_by('username')
+
+    contexto = {
+        'detalle': detalle,
+        'entrenamientos': entrenamientos,
+        'instructores': instructores,
+
+        'fecha_desde': fecha_desde,
+        'fecha_hasta': fecha_hasta,
+        'entrenamiento_seleccionado': entrenamiento_id,
+        'instructor_seleccionado': instructor_id,
+
+        'total_sesiones': total_sesiones,
+        'total_realizadas': total_realizadas,
+        'total_programadas': total_programadas,
+        'total_canceladas': total_canceladas,
+
+        'total_inscritos': total_inscritos,
+        'total_presentes': total_presentes,
+        'total_ausentes': total_ausentes,
+        'total_tardanzas': total_tardanzas,
+        'total_justificados': total_justificados,
+        'total_pendientes': total_pendientes,
+
+        'es_pdf': False,
+    }
+
+    formato = request.GET.get('formato', '')
+
+    if formato == 'pdf':
+
+        contexto['es_pdf'] = True
+
+        html = render_to_string(
+            'reportes/entrenamientos.html',
+            contexto,
+            request=request,
+        )
+
+        pdf = HTML(
+            string=html,
+            base_url=request.build_absolute_uri('/')
+        ).write_pdf()
+
+        respuesta = HttpResponse(
+            pdf,
+            content_type='application/pdf'
+        )
+
+        respuesta['Content-Disposition'] = (
+            'attachment; filename="reporte_entrenamientos.pdf"'
+        )
+
+        return respuesta
+
+    if formato == 'excel':
+
+        libro = Workbook()
+
+        hoja = libro.active
+        hoja.title = 'Resumen'
+
+        hoja.append(['REPORTE DE ENTRENAMIENTOS GIMM'])
+        hoja.append([])
+        hoja.append(['INDICADOR', 'RESULTADO'])
+
+        indicadores = [
+            ('Total de sesiones', total_sesiones),
+            ('Sesiones realizadas', total_realizadas),
+            ('Sesiones programadas', total_programadas),
+            ('Sesiones canceladas', total_canceladas),
+            ('Socios inscritos', total_inscritos),
+            ('Presentes', total_presentes),
+            ('Ausentes', total_ausentes),
+            ('Tardanzas', total_tardanzas),
+            ('Justificados', total_justificados),
+            ('Pendientes de asistencia', total_pendientes),
+        ]
+
+        for indicador in indicadores:
+            hoja.append(list(indicador))
+
+        for celda in hoja[1]:
+            celda.font = Font(bold=True, size=14)
+
+        for celda in hoja[3]:
+            celda.font = Font(bold=True, color='FFFFFF')
+            celda.fill = PatternFill(
+                fill_type='solid',
+                fgColor='2563EB'
+            )
+
+        hoja.column_dimensions['A'].width = 35
+        hoja.column_dimensions['B'].width = 22
+
+        detalle_excel = libro.create_sheet('Detalle')
+
+        detalle_excel.append([
+            'Fecha',
+            'Hora',
+            'Entrenamiento',
+            'Instructor',
+            'Estado sesión',
+            'Socio',
+            'Cédula',
+            'Asistencia',
+            'Observación',
+        ])
+
+        for celda in detalle_excel[1]:
+            celda.font = Font(bold=True, color='FFFFFF')
+            celda.fill = PatternFill(
+                fill_type='solid',
+                fgColor='2563EB'
+            )
+
+        for fila in detalle:
+
+            sesion = fila['sesion']
+
+            if fila['socios']:
+
+                for socio in fila['socios']:
+                    detalle_excel.append([
+                        sesion.fecha,
+                        sesion.hora_inicio.strftime('%H:%M'),
+                        sesion.entrenamiento.nombre,
+                        sesion.entrenamiento.instructor.username
+                        if sesion.entrenamiento.instructor else '',
+                        sesion.get_estado_display(),
+                        socio['nombre'],
+                        socio['cedula'],
+                        socio['estado'],
+                        socio['observacion'],
+                    ])
+
+            else:
+                detalle_excel.append([
+                    sesion.fecha,
+                    sesion.hora_inicio.strftime('%H:%M'),
+                    sesion.entrenamiento.nombre,
+                    sesion.entrenamiento.instructor.username
+                    if sesion.entrenamiento.instructor else '',
+                    sesion.get_estado_display(),
+                    'Sin socios inscritos',
+                    '',
+                    '',
+                    '',
+                ])
+
+        anchos = [15, 12, 25, 22, 18, 30, 15, 18, 35]
+
+        for numero, ancho in enumerate(anchos, start=1):
+            letra = detalle_excel.cell(
+                row=1,
+                column=numero
+            ).column_letter
+
+            detalle_excel.column_dimensions[letra].width = ancho
+
+        detalle_excel.freeze_panes = 'A2'
+        detalle_excel.auto_filter.ref = detalle_excel.dimensions
+
+        respuesta = HttpResponse(
+            content_type=(
+                'application/vnd.openxmlformats-officedocument.'
+                'spreadsheetml.sheet'
+            )
+        )
+
+        respuesta['Content-Disposition'] = (
+            'attachment; filename="reporte_entrenamientos.xlsx"'
+        )
+
+        libro.save(respuesta)
+
+        return respuesta
+
+    return render(
+        request,
+        'reportes/entrenamientos.html',
         contexto,
     )

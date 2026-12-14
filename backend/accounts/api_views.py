@@ -2,7 +2,7 @@ from decimal import Decimal, InvalidOperation
 
 from django.contrib.auth import get_user_model
 from django.db import transaction
-from django.db.models import Q, Sum, Count
+from django.db.models import Q, Sum, Count, Prefetch
 from django.utils.dateparse import parse_date
 
 from rest_framework import generics, status
@@ -16,6 +16,9 @@ from .models import (
     Cobro,
     Producto,
     MovimientoInventario,
+     Entrenamiento,
+    HorarioEntrenamiento,
+    AsignacionSocio,
 )
 
 from .serializers import (
@@ -711,3 +714,395 @@ class EgresoInventarioAPIView(APIView):
                 'error': 'El producto no existe o está inactivo.'
 
             }, status=status.HTTP_404_NOT_FOUND)
+        # ==================================================
+# REPORTE DE ENTRENAMIENTOS - API MOVIL
+# ==================================================
+
+class ReporteEntrenamientosAPIView(APIView):
+
+    authentication_classes = [TokenAuthentication]
+
+    permission_classes = [
+        IsAuthenticated,
+        EsAdministradorGIMM
+    ]
+
+    def get(self, request):
+
+        # ------------------------------------------
+        # FILTROS RECIBIDOS
+        # ------------------------------------------
+
+        fecha_desde_texto = request.query_params.get(
+            'fecha_desde', ''
+        ).strip()
+
+        fecha_hasta_texto = request.query_params.get(
+            'fecha_hasta', ''
+        ).strip()
+
+        entrenamiento_id = request.query_params.get(
+            'entrenamiento', ''
+        ).strip()
+
+        instructor_id = request.query_params.get(
+            'instructor', ''
+        ).strip()
+
+        # ------------------------------------------
+        # CONSULTA DE SESIONES
+        # ------------------------------------------
+
+        sesiones = HorarioEntrenamiento.objects.filter(
+            eliminada=False
+        ).select_related(
+            'entrenamiento',
+            'entrenamiento__instructor',
+        ).prefetch_related(
+            Prefetch(
+                'asignaciones',
+                queryset=AsignacionSocio.objects.filter(
+                    estado='ACTIVA'
+                ).select_related(
+                    'socio',
+                    'asistencia',
+                )
+            )
+        )
+
+        # ------------------------------------------
+        # FILTRO FECHA DESDE
+        # ------------------------------------------
+
+        if fecha_desde_texto:
+
+            fecha_desde = parse_date(fecha_desde_texto)
+
+            if fecha_desde is None:
+
+                return Response({
+                    'success': False,
+                    'mensaje': 'La fecha_desde no tiene un formato válido.'
+                }, status=status.HTTP_400_BAD_REQUEST)
+
+            sesiones = sesiones.filter(
+                fecha__gte=fecha_desde
+            )
+
+        # ------------------------------------------
+        # FILTRO FECHA HASTA
+        # ------------------------------------------
+
+        if fecha_hasta_texto:
+
+            fecha_hasta = parse_date(fecha_hasta_texto)
+
+            if fecha_hasta is None:
+
+                return Response({
+                    'success': False,
+                    'mensaje': 'La fecha_hasta no tiene un formato válido.'
+                }, status=status.HTTP_400_BAD_REQUEST)
+
+            sesiones = sesiones.filter(
+                fecha__lte=fecha_hasta
+            )
+
+        # ------------------------------------------
+        # VALIDAR RANGO DE FECHAS
+        # ------------------------------------------
+
+        if fecha_desde_texto and fecha_hasta_texto:
+
+            if fecha_desde > fecha_hasta:
+
+                return Response({
+                    'success': False,
+                    'mensaje': 'La fecha desde no puede ser posterior a la fecha hasta.'
+                }, status=status.HTTP_400_BAD_REQUEST)
+
+        # ------------------------------------------
+        # FILTRO ENTRENAMIENTO
+        # ------------------------------------------
+
+        if entrenamiento_id:
+
+            if not entrenamiento_id.isdigit():
+
+                return Response({
+                    'success': False,
+                    'mensaje': 'El identificador del entrenamiento no es válido.'
+                }, status=status.HTTP_400_BAD_REQUEST)
+
+            sesiones = sesiones.filter(
+                entrenamiento_id=int(entrenamiento_id)
+            )
+
+        # ------------------------------------------
+        # FILTRO INSTRUCTOR
+        # ------------------------------------------
+
+        if instructor_id:
+
+            if not instructor_id.isdigit():
+
+                return Response({
+                    'success': False,
+                    'mensaje': 'El identificador del instructor no es válido.'
+                }, status=status.HTTP_400_BAD_REQUEST)
+
+            sesiones = sesiones.filter(
+                entrenamiento__instructor_id=int(instructor_id)
+            )
+
+        sesiones = sesiones.order_by(
+            'fecha',
+            'hora_inicio'
+        )
+
+        # ------------------------------------------
+        # TOTALES GENERALES
+        # ------------------------------------------
+
+        total_sesiones = sesiones.count()
+
+        total_realizadas = 0
+        total_programadas = 0
+        total_canceladas = 0
+
+        total_inscritos = 0
+        total_presentes = 0
+        total_ausentes = 0
+        total_tardanzas = 0
+        total_justificados = 0
+        total_pendientes = 0
+
+        detalle = []
+
+        # ------------------------------------------
+        # PROCESAR SESIONES
+        # ------------------------------------------
+
+        for sesion in sesiones:
+
+            if sesion.estado == 'REALIZADO':
+                total_realizadas += 1
+
+            elif sesion.estado == 'PROGRAMADO':
+                total_programadas += 1
+
+            elif sesion.estado == 'CANCELADO':
+                total_canceladas += 1
+
+            # --------------------------------------
+            # DATOS DEL ENTRENAMIENTO
+            # --------------------------------------
+
+            entrenamiento = sesion.entrenamiento
+
+            instructor = entrenamiento.instructor
+
+            instructor_nombre = ''
+
+            if instructor:
+
+                instructor_nombre = (
+                    instructor.get_full_name().strip()
+                    or instructor.username
+                )
+
+            # --------------------------------------
+            # ASISTENCIA DE SOCIOS
+            # --------------------------------------
+
+            lista_socios = []
+
+            inscritos = 0
+            presentes = 0
+            ausentes = 0
+            tardanzas = 0
+            justificados = 0
+            pendientes = 0
+
+            for asignacion in sesion.asignaciones.all():
+
+                asistencia = getattr(
+                    asignacion,
+                    'asistencia',
+                    None
+                )
+
+                estado = (
+                    asistencia.estado
+                    if asistencia
+                    else 'PENDIENTE'
+                )
+
+                socio = asignacion.socio
+
+                lista_socios.append({
+
+                    'id': socio.id,
+
+                    'nombre': (
+                        f'{socio.apellidos} {socio.nombres}'
+                    ),
+
+                    'cedula': socio.cedula,
+
+                    'estado': estado,
+
+                    'observacion': (
+                        asistencia.observacion
+                        if asistencia else ''
+                    )
+
+                })
+
+                inscritos += 1
+
+                if estado == 'PRESENTE':
+                    presentes += 1
+
+                elif estado == 'AUSENTE':
+                    ausentes += 1
+
+                elif estado == 'TARDANZA':
+                    tardanzas += 1
+
+                elif estado == 'JUSTIFICADO':
+                    justificados += 1
+
+                elif estado == 'PENDIENTE':
+                    pendientes += 1
+
+            # --------------------------------------
+            # ACUMULAR TOTALES
+            # --------------------------------------
+
+            total_inscritos += inscritos
+            total_presentes += presentes
+            total_ausentes += ausentes
+            total_tardanzas += tardanzas
+            total_justificados += justificados
+            total_pendientes += pendientes
+
+            # --------------------------------------
+            # DETALLE DE LA SESION
+            # --------------------------------------
+
+            detalle.append({
+
+                'id': sesion.id,
+
+                'fecha': sesion.fecha.isoformat(),
+
+                'hora_inicio': sesion.hora_inicio.strftime('%H:%M'),
+
+                'hora_fin': sesion.hora_fin.strftime('%H:%M'),
+
+                'entrenamiento_id': entrenamiento.id,
+
+                'entrenamiento': entrenamiento.nombre,
+
+                'instructor_id': (
+                    instructor.id if instructor else None
+                ),
+
+                'instructor': instructor_nombre,
+
+                'estado': sesion.estado,
+
+                'estado_display': sesion.get_estado_display(),
+
+                'inscritos': inscritos,
+
+                'presentes': presentes,
+
+                'ausentes': ausentes,
+
+                'tardanzas': tardanzas,
+
+                'justificados': justificados,
+
+                'pendientes': pendientes,
+
+                'socios': lista_socios
+
+            })
+
+        # ------------------------------------------
+        # LISTAS PARA LOS FILTROS DE FLUTTER
+        # ------------------------------------------
+
+        entrenamientos = Entrenamiento.objects.filter(
+            activo=True
+        ).order_by('nombre')
+
+        lista_entrenamientos = [
+
+            {
+                'id': entrenamiento.id,
+                'nombre': entrenamiento.nombre
+            }
+
+            for entrenamiento in entrenamientos
+
+        ]
+
+        instructores = User.objects.filter(
+            is_active=True,
+            entrenamientos_asignados__isnull=False
+        ).distinct().order_by('username')
+
+        lista_instructores = [
+
+            {
+                'id': instructor.id,
+                'nombre': (
+                    instructor.get_full_name().strip()
+                    or instructor.username
+                )
+            }
+
+            for instructor in instructores
+
+        ]
+
+        # ------------------------------------------
+        # RESPUESTA JSON
+        # ------------------------------------------
+
+        return Response({
+
+            'success': True,
+
+            'mensaje': 'Reporte de entrenamientos obtenido correctamente.',
+
+            'total_sesiones': total_sesiones,
+
+            'total_realizadas': total_realizadas,
+
+            'total_programadas': total_programadas,
+
+            'total_canceladas': total_canceladas,
+
+            'total_inscritos': total_inscritos,
+
+            'total_presentes': total_presentes,
+
+            'total_ausentes': total_ausentes,
+
+            'total_tardanzas': total_tardanzas,
+
+            'total_justificados': total_justificados,
+
+            'total_pendientes': total_pendientes,
+
+            'entrenamientos': lista_entrenamientos,
+
+            'instructores': lista_instructores,
+
+            'detalle': detalle
+
+        }, status=status.HTTP_200_OK)

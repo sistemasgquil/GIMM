@@ -1,0 +1,603 @@
+{% extends 'base.html' %}
+
+{% block title %}Reporte de Inventario | GIMM{% endblock %}
+
+{% block content %}
+<style>
+/* CONFIGURACIÓN GENERAL */
+.inventario-container {
+    max-width: 1500px;
+    margin: 25px auto;
+    padding: 20px;
+}
+
+.inventario-container h2 {
+    margin-bottom: 20px;
+    font-weight: 700;
+}
+
+.inventario-filtros {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: end;
+    margin-bottom: 20px;
+    padding: 18px;
+    background: #fff;
+    border-radius: 10px;
+    box-shadow: 0 2px 8px rgba(0,0,0,.08);
+}
+
+.inventario-filtros .campo {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.inventario-filtros input,
+.inventario-filtros select {
+    min-width: 160px;
+    padding: 9px;
+    border: 1px solid #ccc;
+    border-radius: 6px;
+}
+
+.inventario-resumen {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 14px;
+    margin-bottom: 22px;
+}
+
+.inventario-card {
+    padding: 18px;
+    background: #fff;
+    border-radius: 10px;
+    box-shadow: 0 2px 8px rgba(0,0,0,.08);
+}
+
+.inventario-card span {
+    display: block;
+    color: #666;
+    font-size: 13px;
+}
+
+.inventario-card strong {
+    display: block;
+    margin-top: 8px;
+    font-size: 23px;
+}
+
+.inventario-tabla {
+    overflow-x: auto;
+    background: #fff;
+    border-radius: 10px;
+    box-shadow: 0 2px 8px rgba(0,0,0,.08);
+}
+
+.inventario-tabla table {
+    width: 100%;
+    min-width: 1250px;
+    border-collapse: collapse;
+}
+
+.inventario-tabla th,
+.inventario-tabla td {
+    padding: 11px;
+    border-bottom: 1px solid #eee;
+    text-align: center;
+    white-space: nowrap;
+}
+
+.inventario-tabla th {
+    background: #26364a;
+    color: white;
+}
+
+.inventario-tabla tr:hover {
+    background: #f5f7fa;
+}
+
+.stock-bajo {
+    color: #dc3545;
+    font-weight: bold;
+}
+
+.stock-normal {
+    color: #198754;
+    font-weight: bold;
+}
+
+.inventario-acciones {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 20px;
+}
+
+.inventario-acciones .btn {
+    text-decoration: none;
+}
+
+@media(max-width: 600px) {
+    .inventario-container {
+        padding: 10px;
+    }
+}
+
+/* IMPRESIÓN Y PDF */
+@page {
+    size: A4 landscape;
+    margin: 8mm;
+}
+
+@media print {
+    body {
+        background: white !important;
+        color: black !important;
+    }
+
+    .inventario-filtros,
+    .inventario-acciones,
+    .navbar,
+    nav,
+    footer {
+        display: none !important;
+    }
+
+    .inventario-container {
+        max-width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+    }
+
+    .inventario-container h2 {
+        font-size: 18px;
+        margin-bottom: 12px;
+    }
+
+    .inventario-resumen {
+        grid-template-columns: repeat(6, 1fr);
+        gap: 6px;
+        margin-bottom: 12px;
+    }
+
+    .inventario-card {
+        padding: 7px;
+        border: 1px solid #ccc;
+        box-shadow: none;
+        break-inside: avoid;
+    }
+
+    .inventario-card span {
+        font-size: 9px;
+    }
+
+    .inventario-card strong {
+        font-size: 13px;
+        margin-top: 4px;
+    }
+
+    .inventario-tabla {
+        overflow: visible !important;
+        box-shadow: none;
+    }
+
+    .inventario-tabla table {
+        width: 100% !important;
+        min-width: 0 !important;
+        table-layout: fixed;
+        border-collapse: collapse;
+    }
+
+    .inventario-tabla th,
+    .inventario-tabla td {
+        padding: 4px 3px;
+        font-size: 7.5px;
+        white-space: normal !important;
+        overflow-wrap: anywhere;
+        word-break: break-word;
+        border: 1px solid #bbb;
+    }
+
+    .inventario-tabla th {
+        background: #26364a !important;
+        color: white !important;
+        print-color-adjust: exact;
+        -webkit-print-color-adjust: exact;
+    }
+
+    .inventario-tabla tr {
+        break-inside: avoid;
+    }
+
+    .stock-bajo,
+    .stock-normal {
+        font-size: 7px;
+    }
+}
+
+/* AJUSTES EXCLUSIVOS PARA EL PDF GENERADO */
+.modo-pdf {
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+}
+
+.modo-pdf h2 {
+    font-size: 18px;
+    margin-bottom: 12px;
+}
+
+.modo-pdf .inventario-filtros,
+.modo-pdf .inventario-acciones {
+    display: none !important;
+}
+
+.modo-pdf .inventario-resumen {
+    grid-template-columns: repeat(6, 1fr);
+    gap: 6px;
+    margin-bottom: 12px;
+}
+
+.modo-pdf .inventario-card {
+    padding: 7px;
+    border: 1px solid #ccc;
+    box-shadow: none;
+}
+
+.modo-pdf .inventario-card span {
+    font-size: 9px;
+}
+
+.modo-pdf .inventario-card strong {
+    font-size: 13px;
+    margin-top: 4px;
+}
+
+.modo-pdf .inventario-tabla {
+    overflow: visible !important;
+    box-shadow: none;
+}
+
+.modo-pdf .inventario-tabla table {
+    width: 100% !important;
+    min-width: 0 !important;
+    table-layout: fixed;
+    border-collapse: collapse;
+}
+
+.modo-pdf .inventario-tabla th,
+.modo-pdf .inventario-tabla td {
+    padding: 4px 3px;
+    font-size: 7.5px;
+    white-space: normal !important;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    border: 1px solid #bbb;
+}
+
+.modo-pdf .inventario-tabla th {
+    background: #26364a !important;
+    color: white !important;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+}
+
+.modo-pdf .inventario-tabla tr {
+    break-inside: avoid;
+}
+/* =====================================
+   BOTONES DEL REPORTE DE INVENTARIO
+===================================== */
+
+.inventario-filtros button,
+.inventario-filtros a,
+.inventario-acciones .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    min-height: 40px;
+    padding: 10px 18px;
+    border: none;
+    border-radius: 7px;
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+    transition: all 0.25s ease;
+    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.12);
+}
+
+/* FILTRAR */
+.inventario-filtros .btn-primary {
+    background: #263b5b;
+    color: #fff;
+}
+
+.inventario-filtros .btn-primary:hover {
+    background: #172a45;
+    transform: translateY(-2px);
+    box-shadow: 0 4px 9px rgba(38, 59, 91, 0.25);
+}
+
+/* LIMPIAR */
+.inventario-filtros .btn-secondary {
+    background: #e9edf2;
+    color: #35445a;
+}
+
+.inventario-filtros .btn-secondary:hover {
+    background: #d5dce5;
+    transform: translateY(-2px);
+}
+
+/* PDF */
+.inventario-acciones .btn-danger {
+    background: #c0392b;
+    color: #fff;
+}
+
+.inventario-acciones .btn-danger:hover {
+    background: #a93226;
+    transform: translateY(-2px);
+}
+
+/* EXCEL */
+.inventario-acciones .btn-success {
+    background: #198754;
+    color: #fff;
+}
+
+.inventario-acciones .btn-success:hover {
+    background: #146c43;
+    transform: translateY(-2px);
+}
+
+/* IMPRIMIR */
+.inventario-acciones .btn-primary {
+    background: #2878a8;
+    color: #fff;
+}
+
+.inventario-acciones .btn-primary:hover {
+    background: #1c5d85;
+    transform: translateY(-2px);
+}
+
+/* EFECTO AL PRESIONAR */
+.inventario-filtros .btn:active,
+.inventario-acciones .btn:active {
+    transform: scale(0.97);
+}
+
+/* IMPRESIÓN: OCULTAR BOTONES */
+@media print {
+    .inventario-filtros,
+    .inventario-acciones {
+        display: none !important;
+    }
+}
+</style>
+
+<div class="inventario-container {% if es_pdf %}modo-pdf{% endif %}">
+
+    <h2>Reporte de inventario</h2>
+
+    <!-- FILTROS -->
+    <form method="get" class="inventario-filtros">
+
+        <div class="campo">
+            <label for="buscar">Buscar producto</label>
+            <input
+                type="text"
+                id="buscar"
+                name="buscar"
+                value="{{ buscar }}"
+                placeholder="Código o nombre"
+            >
+        </div>
+
+        <div class="campo">
+            <label for="tipo">Tipo de artículo</label>
+            <select name="tipo" id="tipo">
+                <option value="">Todos los tipos</option>
+
+                {% for tipo in tipos %}
+                <option
+                    value="{{ tipo.id }}"
+                    {% if tipo_id == tipo.id|stringformat:"s" %}selected{% endif %}
+                >
+                    {{ tipo.nombre }}
+                </option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="campo">
+            <label for="estado">Estado</label>
+            <select name="estado" id="estado">
+                <option value="activos" {% if estado == 'activos' %}selected{% endif %}>
+                    Activos
+                </option>
+
+                <option value="inactivos" {% if estado == 'inactivos' %}selected{% endif %}>
+                    Inactivos
+                </option>
+
+                <option value="bajo" {% if estado == 'bajo' %}selected{% endif %}>
+                    Bajo mínimo
+                </option>
+
+                <option value="normal" {% if estado == 'normal' %}selected{% endif %}>
+                    Stock normal
+                </option>
+            </select>
+        </div>
+
+        <button type="submit" class="btn btn-primary">
+            Filtrar
+        </button>
+
+        <a href="{% url 'reporte_inventario' %}" class="btn btn-secondary">
+            Limpiar
+        </a>
+
+    </form>
+
+    <!-- EXPORTACIONES E IMPRESIÓN -->
+    <div class="inventario-acciones">
+
+        <a
+            href="?buscar={{ buscar|urlencode }}&tipo={{ tipo_id|urlencode }}&estado={{ estado|urlencode }}&formato=pdf"
+            class="btn btn-danger"
+        >
+            Descargar PDF
+        </a>
+
+        <a
+            href="?buscar={{ buscar|urlencode }}&tipo={{ tipo_id|urlencode }}&estado={{ estado|urlencode }}&formato=excel"
+            class="btn btn-success"
+        >
+            Descargar Excel
+        </a>
+
+        <button
+            type="button"
+            class="btn btn-primary"
+            onclick="window.print()"
+        >
+            Imprimir
+        </button>
+
+    </div>
+
+    <!-- RESUMEN -->
+    <div class="inventario-resumen">
+
+        <div class="inventario-card">
+            <span>Productos incluidos</span>
+            <strong>{{ total_productos }}</strong>
+        </div>
+
+        <div class="inventario-card">
+            <span>Movimientos de entrada</span>
+            <strong>{{ total_movimientos_entrada }}</strong>
+        </div>
+
+        <div class="inventario-card">
+            <span>Movimientos de salida</span>
+            <strong>{{ total_movimientos_salida }}</strong>
+        </div>
+
+        <div class="inventario-card">
+            <span>Ajustes realizados</span>
+            <strong>{{ total_ajustes }}</strong>
+        </div>
+
+        <div class="inventario-card">
+            <span>Productos bajo mínimo</span>
+            <strong>{{ productos_bajo_minimo }}</strong>
+        </div>
+
+        <div class="inventario-card">
+            <span>Valor del inventario</span>
+            <strong>${{ valor_inventario|floatformat:2 }}</strong>
+        </div>
+
+    </div>
+
+    <!-- DETALLE -->
+    <div class="inventario-tabla">
+
+        <table>
+
+            <thead>
+                <tr>
+                    <th>Código</th>
+                    <th>Producto</th>
+                    <th>Tipo</th>
+                    <th>Categoría</th>
+                    <th>Unidad</th>
+                    <th>Stock actual</th>
+                    <th>Stock mínimo</th>
+                    <th>Entradas</th>
+                    <th>Salidas</th>
+                    <th>Ajustes</th>
+                    <th>Último ajuste</th>
+                    <th>Fecha último ajuste</th>
+                    <th>Valor</th>
+                    <th>Estado</th>
+                </tr>
+            </thead>
+
+            <tbody>
+
+                {% for fila in detalle %}
+                <tr>
+
+                    <td>{{ fila.producto.codigo }}</td>
+
+                    <td>{{ fila.producto.nombre }}</td>
+
+                    <td>{{ fila.producto.tipo|default:"-" }}</td>
+
+                    <td>{{ fila.producto.categoria|default:"-" }}</td>
+
+                    <td>{{ fila.producto.get_unidad_medida_display|default:"-" }}</td>
+
+                    <td>{{ fila.stock|floatformat:2 }}</td>
+
+                    <td>{{ fila.stock_minimo|floatformat:2 }}</td>
+
+                    <td>{{ fila.entradas|floatformat:2 }}</td>
+
+                    <td>{{ fila.salidas|floatformat:2 }}</td>
+
+                    <td>{{ fila.ajustes }}</td>
+
+                    <td>
+                        {% if fila.ultimo_ajuste != None %}
+                            {{ fila.ultimo_ajuste|floatformat:2 }}
+                        {% else %}
+                            -
+                        {% endif %}
+                    </td>
+
+                    <td>
+                        {% if fila.fecha_ultimo_ajuste %}
+                            {{ fila.fecha_ultimo_ajuste|date:"d/m/Y H:i" }}
+                        {% else %}
+                            -
+                        {% endif %}
+                    </td>
+
+                    <td>${{ fila.valor|floatformat:2 }}</td>
+
+                    <td>
+                        {% if fila.bajo_minimo %}
+                            <span class="stock-bajo">Bajo mínimo</span>
+                        {% else %}
+                            <span class="stock-normal">Normal</span>
+                        {% endif %}
+                    </td>
+
+                </tr>
+
+                {% empty %}
+                <tr>
+                    <td colspan="14" style="padding:30px;">
+                        No se encontraron productos para los filtros seleccionados.
+                    </td>
+                </tr>
+                {% endfor %}
+
+            </tbody>
+
+        </table>
+
+    </div>
+
+</div>
+{% endblock %}

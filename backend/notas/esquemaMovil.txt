@@ -1,0 +1,57 @@
+                  GIMM
+                    |
+          PostgreSQL (ÚNICA BD)
+                    |
+                 Django
+                    |
+             API REST (JSON)
+                    |
+             Django REST Framework
+                    |
+             -----------------
+             |               |
+         WEB GIMM        FLUTTER GIMM
+         Bootstrap          Dart
+             |               |
+          PC / WEB        ANDROID
+		  
+		  
+		  http://127.0.0.1:8000/api/socios/1/
+		  Nuestra API tendrá estas direcciones:
+Dirección	Función
+/api/token/	Iniciar sesión y obtener un token
+/api/socios/	Consultar y registrar socios
+/api/socios/1/	Consultar, editar o eliminar un socio
+
+
+a consideración de seguridad: los tokens estándar de DRF no caducan automáticamente. Para producción tendremos que incorporar caducidad, revocación, limitación de intentos y HTTPS. No publicaremos esta API sin esas protecciones.
+
+Puedes consultar la documentación oficial: Autenticación de Django REST Framework.
+
+Cuando termines estos cinco pasos, continuaremos con la conexión de Flutter.
+
+gimm/
+│
+├── backend/
+│   ├── accounts/
+│   └── config/
+│
+└── mobile/
+    └── gimm_app/
+        ├── android/
+        ├── lib/
+        ├── test/
+        └── pubspec.yaml
+		
+		Estructura que propongo para GIMM
+En Django crearemos entidades separadas para:
+- Entrenamiento: datos generales de la sesión.
+- HorarioEntrenamiento: fecha, hora de inicio y fin.
+- AsignacionSocio: socios asignados a cada sesión.
+- AsistenciaEntrenamiento: cumplimiento de cada socio.
+- Ejercicio: catálogo de ejercicios.
+- Rutina: plan de ejercicios.
+- DetalleRutina: series, repeticiones, peso y descanso.
+Primero implementaremos el módulo en Django web, procurando que funcione tanto con PostgreSQL como con SQLite de escritorio. Después conectaremos Flutter mediante la API.
+
+Una pregunta para definir el calendario: ¿quieres que puedas crear horarios recurrentes, por ejemplo, lunes, miércoles y viernes a las 7:00, y que GIMM genere automáticamente las sesiones de las semanas siguientes?

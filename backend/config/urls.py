@@ -36,6 +36,18 @@ from accounts.views import (
     reporte_cobros,
     reporte_socios,
     reporte_inventario,
+    lista_entrenamientos,
+    nuevo_entrenamiento,
+    nueva_programacion,
+    calendario_entrenamientos,
+    gestionar_sesion,
+    lista_usuarios,
+    nuevo_usuario,
+    editar_usuario,
+    cambiar_estado_usuario,
+    cambiar_password_usuario,
+    eliminar_sesion,
+    reporte_entrenamientos,
 )
 
 urlpatterns = [
@@ -99,6 +111,54 @@ urlpatterns = [
     # API REST para Flutter lineas de código para la API REST- MOVIL
     path('api/', include('accounts.api_urls')),
     path('api/token/', obtain_auth_token, name='api_token'),
-     
+    
+    # ======================================================
+    # ENTRENAMIENTOS
+    # ======================================================
+
+    path(
+        'entrenamientos/',
+        lista_entrenamientos,
+        name='lista_entrenamientos'
+    ),
+
+    path(
+        'entrenamientos/nuevo/',
+        nuevo_entrenamiento,
+        name='nuevo_entrenamiento'
+    ),
+
+    path(
+        'entrenamientos/programacion/',
+        nueva_programacion,
+        name='nueva_programacion'
+    ),
+
+    path(
+        'entrenamientos/calendario/',
+        calendario_entrenamientos,
+        name='calendario_entrenamientos'
+    ),
+    path(
+        'entrenamientos/sesion/<int:horario_id>/',
+        gestionar_sesion,
+        name='gestionar_sesion',
+    ),
+        # MANTENIMIENTO DE USUARIOS
+    path('usuarios/', lista_usuarios, name='lista_usuarios'),
+    path('usuarios/nuevo/', nuevo_usuario, name='nuevo_usuario'),
+    path('usuarios/editar/<int:usuario_id>/', editar_usuario, name='editar_usuario'),
+    path('usuarios/estado/<int:usuario_id>/', cambiar_estado_usuario, name='cambiar_estado_usuario'),
+    path('usuarios/password/<int:usuario_id>/', cambiar_password_usuario, name='cambiar_password_usuario'),
+    path(
+    'entrenamientos/sesion/<int:horario_id>/eliminar/',
+    eliminar_sesion,
+    name='eliminar_sesion',
+        ),
+    path(
+    'reportes/entrenamientos/',
+    reporte_entrenamientos,
+    name='reporte_entrenamientos',
+        ),    
 ]
 

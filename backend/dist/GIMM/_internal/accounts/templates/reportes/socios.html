@@ -1,0 +1,538 @@
+{% extends 'base.html' %}
+
+{% block content %}
+
+<style>
+.reporte-container {
+    max-width: 1250px;
+    margin: 25px auto;
+    padding: 20px;
+}
+
+.reporte-titulo {
+    font-size: 27px;
+    font-weight: 700;
+    margin-bottom: 22px;
+    color: #1e293b;
+}
+
+.filtros, .tarjeta, .panel {
+    background: white;
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 20px;
+    box-shadow: 0 3px 12px rgba(0,0,0,.07);
+}
+
+.filtros {
+    display: flex;
+    gap: 15px;
+    flex-wrap: wrap;
+    align-items: flex-end;
+}
+
+.filtros label {
+    display: block;
+    font-weight: 600;
+    margin-bottom: 7px;
+    color: #334155;
+}
+
+.filtros input,
+.filtros select {
+    padding: 10px;
+    border-radius: 7px;
+    border: 1px solid #d1d5db;
+    min-width: 150px;
+    background: white;
+}
+
+.filtro-meses {
+    min-width: 280px;
+    padding: 12px;
+    border: 1px solid #d1d5db;
+    border-radius: 8px;
+}
+
+.filtro-meses strong {
+    display: block;
+    margin-bottom: 12px;
+}
+
+.opcion-todos {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    cursor: pointer;
+}
+
+.meses-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    margin-top: 12px;
+}
+
+.meses-grid label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-weight: normal;
+    cursor: pointer;
+}
+
+.meses-grid input,
+.filtro-meses input {
+    min-width: auto;
+    accent-color: #2563eb;
+}
+
+.acciones-reporte {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.btn-filtrar,
+.btn-pdf,
+.btn-excel {
+    padding: 11px 16px;
+    border: none;
+    border-radius: 7px;
+    color: white;
+    cursor: pointer;
+    font-weight: 600;
+}
+
+.btn-filtrar { background: #2563eb; }
+.btn-pdf { background: #b91c1c; }
+.btn-excel { background: #15803d; }
+
+.btn-filtrar:hover { background: #1d4ed8; }
+.btn-pdf:hover { background: #991b1b; }
+.btn-excel:hover { background: #166534; }
+
+.resumen {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    gap: 15px;
+}
+
+.tarjeta {
+    border-left: 4px solid #2563eb;
+}
+
+.tarjeta small {
+    color: #64748b;
+    font-weight: 700;
+}
+
+.tarjeta h2 {
+    margin: 10px 0 0;
+    font-size: 27px;
+    color: #1e293b;
+}
+
+.panel h3 {
+    margin-top: 0;
+    margin-bottom: 20px;
+    color: #1e293b;
+}
+
+.tabla-contenedor {
+    overflow-x: auto;
+}
+
+.tabla {
+    width: 100%;
+    border-collapse: collapse;
+    min-width: 950px;
+}
+
+.tabla th,
+.tabla td {
+    padding: 12px;
+    border-bottom: 1px solid #e5e7eb;
+    text-align: left;
+}
+
+.tabla th {
+    background: #f1f5f9;
+    color: #334155;
+    font-weight: 700;
+}
+
+.tabla tbody tr:hover {
+    background: #f8fafc;
+}
+
+.estado {
+    padding: 5px 10px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.activo {
+    background: #dcfce7;
+    color: #166534;
+}
+
+.inactivo {
+    background: #fee2e2;
+    color: #991b1b;
+}
+
+.mensaje-vacio {
+    text-align: center;
+    color: #64748b;
+    padding: 25px;
+}
+
+@media(max-width: 700px) {
+    .reporte-container {
+        padding: 10px;
+    }
+
+    .filtros {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .filtros > div,
+    .filtros input,
+    .filtros select {
+        width: 100%;
+        box-sizing: border-box;
+    }
+
+    .meses-grid {
+        grid-template-columns: repeat(2, 1fr);
+    }
+
+    .acciones-reporte {
+        flex-direction: column;
+    }
+
+    .acciones-reporte button {
+        width: 100%;
+    }
+
+    .reporte-titulo {
+        font-size: 23px;
+    }
+}
+
+@media print {
+    .filtros,
+    .acciones-reporte {
+        display: none !important;
+    }
+
+    .reporte-container {
+        max-width: 100%;
+        margin: 0;
+        padding: 0;
+    }
+
+    .panel,
+    .tarjeta {
+        box-shadow: none;
+        border: 1px solid #ddd;
+    }
+
+    .tabla {
+        font-size: 9px;
+    }
+
+    .tabla th,
+    .tabla td {
+        padding: 6px;
+    }
+}
+</style>
+
+<div class="reporte-container">
+
+    <h1 class="reporte-titulo">
+        Reporte de socios
+    </h1>
+
+    {% if not es_pdf %}
+
+    <!-- FILTROS -->
+
+    <form method="GET" class="filtros">
+
+        <div>
+            <label for="buscar">Buscar socio</label>
+
+            <input
+                type="text"
+                name="buscar"
+                id="buscar"
+                value="{{ buscar }}"
+                placeholder="Nombre o cédula"
+            >
+        </div>
+
+        <div>
+            <label for="estado">Estado</label>
+
+            <select name="estado" id="estado">
+                <option value="">Todos</option>
+
+                <option value="activos"
+                    {% if estado == 'activos' %}selected{% endif %}>
+                    Activos
+                </option>
+
+                <option value="inactivos"
+                    {% if estado == 'inactivos' %}selected{% endif %}>
+                    Inactivos
+                </option>
+            </select>
+        </div>
+
+        <div>
+            <label for="anio">Año de registro</label>
+
+            <select name="anio" id="anio">
+                <option value="">Todos los años</option>
+
+                {% for a in anios %}
+                    <option value="{{ a }}"
+                        {% if anio|stringformat:"s" == a|stringformat:"s" %}selected{% endif %}>
+                        {{ a }}
+                    </option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <!-- MESES -->
+
+        <div class="filtro-meses">
+
+            <strong>Meses de registro</strong>
+
+            <label class="opcion-todos">
+                <input
+                    type="checkbox"
+                    id="todosMeses"
+                    {% if not meses_seleccionados %}checked{% endif %}
+                >
+                Todos los meses
+            </label>
+
+            <div class="meses-grid">
+
+                {% for nombre in nombres_meses %}
+
+                    <label>
+                        <input
+                            type="checkbox"
+                            name="meses"
+                            value="{{ forloop.counter }}"
+                            class="mes-checkbox"
+                            {% if forloop.counter in meses_seleccionados %}checked{% endif %}
+                        >
+                        {{ nombre }}
+                    </label>
+
+                {% endfor %}
+
+            </div>
+
+        </div>
+
+        <!-- BOTONES -->
+
+        <div class="acciones-reporte">
+
+            <button type="submit" class="btn-filtrar">
+                Consultar reporte
+            </button>
+
+            <button
+                type="submit"
+                name="formato"
+                value="pdf"
+                class="btn-pdf"
+            >
+                Exportar PDF
+            </button>
+
+            <button
+                type="submit"
+                name="formato"
+                value="excel"
+                class="btn-excel"
+            >
+                Exportar Excel
+            </button>
+
+        </div>
+
+    </form>
+
+    {% endif %}
+
+    <!-- RESUMEN -->
+
+    <div class="resumen">
+
+        <div class="tarjeta">
+            <small>TOTAL DE SOCIOS</small>
+            <h2>{{ total_socios }}</h2>
+        </div>
+
+        <div class="tarjeta">
+            <small>SOCIOS ACTIVOS</small>
+            <h2>{{ total_activos }}</h2>
+        </div>
+
+        <div class="tarjeta">
+            <small>SOCIOS INACTIVOS</small>
+            <h2>{{ total_inactivos }}</h2>
+        </div>
+
+        <div class="tarjeta">
+            <small>PORCENTAJE DE ACTIVOS</small>
+            <h2>{{ porcentaje_activos }}%</h2>
+        </div>
+
+    </div>
+
+    <!-- DETALLE -->
+
+    <div class="panel">
+
+        <h3>Detalle de socios registrados</h3>
+
+        <div class="tabla-contenedor">
+
+            <table class="tabla">
+
+                <thead>
+                    <tr>
+                        <th>N.º</th>
+                        <th>Cédula</th>
+                        <th>Nombres</th>
+                        <th>Apellidos</th>
+                        <th>Teléfono</th>
+                        <th>Correo</th>
+                        <th>Fecha nacimiento</th>
+                        <th>Edad</th>
+                        <th>Fecha registro</th>
+                        <th>Estado</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    {% for socio in detalle_socios %}
+
+                        <tr>
+                            <td>{{ forloop.counter }}</td>
+
+                            <td>{{ socio.cedula }}</td>
+
+                            <td>{{ socio.nombres }}</td>
+
+                            <td>{{ socio.apellidos }}</td>
+
+                            <td>{{ socio.telefono }}</td>
+
+                            <td>{{ socio.email|default:"-" }}</td>
+
+                            <td>
+                                {% if socio.fecha_nacimiento %}
+                                    {{ socio.fecha_nacimiento|date:"d/m/Y" }}
+                                {% else %}
+                                    -
+                                {% endif %}
+                            </td>
+
+                            <td>
+                                {{ socio.edad|default:"-" }}
+                            </td>
+
+                            <td>
+                                {{ socio.fecha_registro|date:"d/m/Y" }}
+                            </td>
+
+                            <td>
+                                {% if socio.activo %}
+                                    <span class="estado activo">
+                                        Activo
+                                    </span>
+                                {% else %}
+                                    <span class="estado inactivo">
+                                        Inactivo
+                                    </span>
+                                {% endif %}
+                            </td>
+                        </tr>
+
+                    {% empty %}
+
+                        <tr>
+                            <td colspan="10" class="mensaje-vacio">
+                                No existen socios para los filtros seleccionados.
+                            </td>
+                        </tr>
+
+                    {% endfor %}
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+    </div>
+
+</div>
+
+{% if not es_pdf %}
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+
+    const todos = document.getElementById('todosMeses');
+    const meses = document.querySelectorAll('.mes-checkbox');
+
+    if (!todos) {
+        return;
+    }
+
+    todos.addEventListener('change', function () {
+
+        if (todos.checked) {
+            meses.forEach(function (mes) {
+                mes.checked = false;
+            });
+        }
+
+    });
+
+    meses.forEach(function (mes) {
+
+        mes.addEventListener('change', function () {
+
+            const seleccionados = document.querySelectorAll(
+                '.mes-checkbox:checked'
+            );
+
+            todos.checked = seleccionados.length === 0;
+
+        });
+
+    });
+
+});
+</script>
+
+{% endif %}
+
+{% endblock %}

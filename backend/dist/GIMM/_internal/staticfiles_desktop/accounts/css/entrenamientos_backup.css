@@ -1,0 +1,323 @@
+/* =====================================================
+   GIMM - MODULO DE ENTRENAMIENTOS
+   Diseño independiente del resto del sistema
+   ===================================================== */
+
+:root {
+    --ent-primary: #1769aa;
+    --ent-primary-dark: #104d80;
+    --ent-secondary: #64748b;
+    --ent-success: #16834a;
+    --ent-danger: #c0392b;
+    --ent-light: #f3f7fb;
+    --ent-border: #e1e8f0;
+    --ent-text: #263445;
+    --ent-radius: 12px;
+    --ent-shadow: 0 5px 18px rgba(25, 55, 90, .08);
+}
+
+/* Contenedor */
+
+.container.mt-4 {
+    max-width: 1200px;
+    padding-bottom: 30px;
+    color: var(--ent-text);
+}
+
+.container.mt-4 h2 {
+    color: #183b5b;
+    font-size: 27px;
+    font-weight: 750;
+    letter-spacing: -.5px;
+    margin-bottom: 22px;
+}
+
+.container.mt-4 h4 {
+    color: #183b5b;
+    font-weight: 700;
+}
+
+/* Tarjetas */
+
+.container.mt-4 .card {
+    border: 1px solid var(--ent-border);
+    border-radius: var(--ent-radius);
+    box-shadow: var(--ent-shadow);
+    overflow: hidden;
+    margin-bottom: 22px;
+}
+
+.container.mt-4 .card-header {
+    padding: 15px 20px;
+    font-size: 15px;
+    border-bottom: 0;
+}
+
+.container.mt-4 .card-body {
+    padding: 24px;
+}
+
+/* Encabezados de tarjetas */
+
+.container.mt-4 .card-header.bg-primary {
+    background: linear-gradient(110deg, #1769aa, #2389ce) !important;
+}
+
+.container.mt-4 .card-header.bg-dark {
+    background: linear-gradient(110deg, #183b5b, #285879) !important;
+}
+
+/* Botones */
+
+.container.mt-4 .btn {
+    border-radius: 8px;
+    padding: 9px 16px;
+    font-weight: 600;
+    font-size: 14px;
+    transition: all .2s ease;
+}
+
+.container.mt-4 .btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 10px rgba(0, 0, 0, .12);
+}
+
+.container.mt-4 .btn-primary {
+    background: var(--ent-primary);
+    border-color: var(--ent-primary);
+}
+
+.container.mt-4 .btn-primary:hover {
+    background: var(--ent-primary-dark);
+    border-color: var(--ent-primary-dark);
+}
+
+.container.mt-4 .btn-success {
+    background: var(--ent-success);
+    border-color: var(--ent-success);
+}
+
+.container.mt-4 .btn-danger {
+    background: var(--ent-danger);
+    border-color: var(--ent-danger);
+}
+
+/* Formularios */
+
+.container.mt-4 .form-label {
+    color: #304b64;
+    font-weight: 650;
+    margin-bottom: 8px;
+}
+
+.container.mt-4 .form-control,
+.container.mt-4 .form-select {
+    min-height: 43px;
+    border: 1px solid #d5dfeb;
+    border-radius: 8px;
+    padding: 10px 12px;
+    color: #263445;
+    background-color: #fff;
+}
+
+.container.mt-4 textarea.form-control {
+    min-height: 100px;
+}
+
+.container.mt-4 .form-control:focus,
+.container.mt-4 .form-select:focus {
+    border-color: #4b9bd5;
+    box-shadow: 0 0 0 3px rgba(23, 105, 170, .13);
+}
+
+.container.mt-4 select[multiple] {
+    min-height: 190px;
+}
+
+.container.mt-4 select[multiple] option {
+    padding: 8px;
+}
+
+/* Tablas */
+
+.container.mt-4 .table-responsive {
+    border-radius: 9px;
+}
+
+.container.mt-4 .table {
+    margin-bottom: 0;
+    vertical-align: middle;
+    color: var(--ent-text);
+}
+
+.container.mt-4 .table thead th {
+    background: #edf4fa;
+    color: #244967;
+    font-size: 13px;
+    font-weight: 750;
+    text-transform: uppercase;
+    letter-spacing: .3px;
+    padding: 14px 12px;
+    white-space: nowrap;
+    border-bottom: 2px solid #d8e5f0;
+}
+
+.container.mt-4 .table tbody td {
+    padding: 13px 12px;
+    border-color: #edf1f5;
+    font-size: 14px;
+}
+
+.container.mt-4 .table tbody tr:hover {
+    background-color: #f2f8fd;
+}
+
+/* Estados */
+
+.container.mt-4 .badge {
+    padding: 7px 11px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 650;
+}
+
+.container.mt-4 .alert {
+    border: 0;
+    border-radius: 10px;
+    padding: 15px 18px;
+}
+
+/* Datos destacados de una sesión */
+
+.ent-resumen {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px;
+    margin-top: 20px;
+}
+
+.ent-dato {
+    background: #f2f7fc;
+    border: 1px solid #e1eaf3;
+    border-radius: 10px;
+    padding: 15px;
+}
+
+.ent-dato small {
+    display: block;
+    color: #657c91;
+    font-size: 12px;
+    font-weight: 650;
+    margin-bottom: 6px;
+    text-transform: uppercase;
+}
+
+.ent-dato strong {
+    display: block;
+    color: #194e78;
+    font-size: 21px;
+}
+
+/* Acciones */
+
+.ent-acciones {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 22px;
+}
+
+.ent-titulo-seccion {
+    color: #214d70;
+    font-weight: 750;
+    font-size: 17px;
+    margin-bottom: 16px;
+}
+
+/* Selección de socios */
+
+.ent-seleccion {
+    background: #f7fafd;
+    border: 1px solid var(--ent-border);
+    border-radius: 10px;
+    padding: 18px;
+}
+
+/* Pie de formulario */
+
+.ent-form-acciones {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 22px;
+}
+
+/* Enlaces */
+
+.container.mt-4 a {
+    text-decoration: none;
+}
+
+/* Adaptación a tablets */
+
+@media (max-width: 900px) {
+    .ent-resumen {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+/* Adaptación a teléfonos */
+
+@media (max-width: 600px) {
+    .container.mt-4 {
+        padding-left: 12px;
+        padding-right: 12px;
+    }
+
+    .container.mt-4 h2 {
+        font-size: 22px;
+    }
+
+    .container.mt-4 .card-body {
+        padding: 16px;
+    }
+
+    .container.mt-4 .d-flex.justify-content-between {
+        align-items: flex-start !important;
+        flex-direction: column;
+        gap: 12px;
+    }
+
+    .container.mt-4 .btn {
+        margin-bottom: 4px;
+    }
+
+    .ent-resumen {
+        grid-template-columns: 1fr 1fr;
+        gap: 9px;
+    }
+
+    .ent-dato {
+        padding: 11px;
+    }
+
+    .ent-dato strong {
+        font-size: 18px;
+    }
+
+    .container.mt-4 .table thead th,
+    .container.mt-4 .table tbody td {
+        font-size: 12px;
+        padding: 10px 8px;
+    }
+
+    .ent-form-acciones,
+    .ent-acciones {
+        flex-direction: column;
+    }
+
+    .ent-form-acciones .btn,
+    .ent-acciones .btn {
+        width: 100%;
+    }
+}

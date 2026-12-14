@@ -1,0 +1,449 @@
+/* =====================================================
+   GIMM - ENTRENAMIENTOS
+   Diseño visual unificado para todas las pantallas
+   ===================================================== */
+
+:root {
+    --ent-primary: #1769aa;
+    --ent-primary-dark: #104d80;
+    --ent-secondary: #64748b;
+    --ent-success: #16834a;
+    --ent-danger: #c0392b;
+    --ent-light: #f3f7fb;
+    --ent-border: #e1e8f0;
+    --ent-text: #263445;
+    --ent-radius: 12px;
+    --ent-shadow: 0 5px 18px rgba(25,55,90,.08);
+}
+
+/* CONTENEDOR GENERAL */
+
+.container.mt-4 {
+    max-width: 1200px;
+    padding: 25px 18px 35px;
+    color: var(--ent-text);
+}
+
+.container.mt-4 h2 {
+    color: #183b5b;
+    font-size: 27px;
+    font-weight: 750;
+    letter-spacing: -.5px;
+    margin-bottom: 22px;
+}
+
+.container.mt-4 h4 {
+    color: #183b5b;
+    font-weight: 700;
+}
+
+/* ENCABEZADOS DE PÁGINA */
+
+.ent-encabezado {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 15px;
+    flex-wrap: wrap;
+    margin-bottom: 24px;
+}
+
+.ent-encabezado h2 {
+    margin: 0 !important;
+}
+
+.ent-subtitulo {
+    color: #64748b;
+    margin-top: 7px;
+    font-size: 14px;
+}
+
+/* TARJETAS */
+
+.container.mt-4 .card,
+.ent-card {
+    background: #fff;
+    border: 1px solid var(--ent-border);
+    border-radius: var(--ent-radius);
+    box-shadow: var(--ent-shadow);
+    overflow: hidden;
+    margin-bottom: 22px;
+}
+
+.container.mt-4 .card-header {
+    padding: 15px 20px;
+    font-size: 15px;
+    border-bottom: 0;
+}
+
+.container.mt-4 .card-body {
+    padding: 24px;
+}
+
+.container.mt-4 .card-header.bg-primary {
+    background: linear-gradient(110deg,#1769aa,#2389ce) !important;
+}
+
+.container.mt-4 .card-header.bg-dark {
+    background: linear-gradient(110deg,#183b5b,#285879) !important;
+}
+
+/* BOTONES */
+
+.container.mt-4 .btn {
+    border-radius: 8px;
+    padding: 9px 16px;
+    font-weight: 600;
+    font-size: 14px;
+    transition: all .2s ease;
+}
+
+.container.mt-4 .btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 10px rgba(0,0,0,.12);
+}
+
+.container.mt-4 .btn-primary {
+    background: var(--ent-primary);
+    border-color: var(--ent-primary);
+}
+
+.container.mt-4 .btn-primary:hover {
+    background: var(--ent-primary-dark);
+    border-color: var(--ent-primary-dark);
+}
+
+.container.mt-4 .btn-success {
+    background: var(--ent-success);
+    border-color: var(--ent-success);
+}
+
+.container.mt-4 .btn-danger {
+    background: var(--ent-danger);
+    border-color: var(--ent-danger);
+}
+
+/* FORMULARIOS */
+
+.container.mt-4 .form-label,
+.container.mt-4 label {
+    color: #304b64;
+    font-weight: 650;
+    margin-bottom: 8px;
+}
+
+.container.mt-4 .form-control,
+.container.mt-4 .form-select,
+.container.mt-4 input:not([type="checkbox"]),
+.container.mt-4 select,
+.container.mt-4 textarea {
+    min-height: 43px;
+    border: 1px solid #d5dfeb;
+    border-radius: 8px;
+    padding: 10px 12px;
+    color: #263445;
+    background-color: #fff;
+    box-sizing: border-box;
+}
+
+.container.mt-4 textarea.form-control,
+.container.mt-4 textarea {
+    min-height: 100px;
+}
+
+.container.mt-4 .form-control:focus,
+.container.mt-4 .form-select:focus,
+.container.mt-4 input:focus,
+.container.mt-4 select:focus,
+.container.mt-4 textarea:focus {
+    border-color: #4b9bd5;
+    box-shadow: 0 0 0 3px rgba(23,105,170,.13);
+    outline: none;
+}
+
+.container.mt-4 select[multiple] {
+    min-height: 190px;
+}
+
+.container.mt-4 select[multiple] option {
+    padding: 8px;
+}
+
+/* TABLAS */
+
+.container.mt-4 .table-responsive {
+    border-radius: 9px;
+}
+
+.container.mt-4 .table {
+    margin-bottom: 0;
+    vertical-align: middle;
+    color: var(--ent-text);
+}
+
+.container.mt-4 .table thead th {
+    background: #edf4fa;
+    color: #244967;
+    font-size: 13px;
+    font-weight: 750;
+    text-transform: uppercase;
+    letter-spacing: .3px;
+    padding: 14px 12px;
+    white-space: nowrap;
+    border-bottom: 2px solid #d8e5f0;
+}
+
+.container.mt-4 .table tbody td {
+    padding: 13px 12px;
+    border-color: #edf1f5;
+    font-size: 14px;
+}
+
+.container.mt-4 .table tbody tr:hover {
+    background-color: #f2f8fd;
+}
+
+/* ESTADOS Y MENSAJES */
+
+.container.mt-4 .badge {
+    padding: 7px 11px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 650;
+}
+
+.container.mt-4 .alert {
+    border: 0;
+    border-radius: 10px;
+    padding: 15px 18px;
+}
+
+/* RESUMEN DE SESIONES */
+
+.ent-resumen {
+    display: grid;
+    grid-template-columns: repeat(4,minmax(0,1fr));
+    gap: 14px;
+    margin-top: 20px;
+}
+
+.ent-dato {
+    background: #f2f7fc;
+    border: 1px solid #e1eaf3;
+    border-radius: 10px;
+    padding: 15px;
+}
+
+.ent-dato small {
+    display: block;
+    color: #657c91;
+    font-size: 12px;
+    font-weight: 650;
+    margin-bottom: 6px;
+    text-transform: uppercase;
+}
+
+.ent-dato strong {
+    display: block;
+    color: #194e78;
+    font-size: 21px;
+}
+
+/* ACCIONES Y SECCIONES */
+
+.ent-acciones,
+.ent-form-acciones {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 22px;
+}
+
+.ent-form-acciones {
+    margin-top: 22px;
+}
+
+.ent-titulo-seccion {
+    color: #214d70;
+    font-weight: 750;
+    font-size: 17px;
+    margin-bottom: 16px;
+}
+
+.ent-seleccion {
+    background: #f7fafd;
+    border: 1px solid var(--ent-border);
+    border-radius: 10px;
+    padding: 18px;
+}
+
+.container.mt-4 a {
+    text-decoration: none;
+}
+
+/* PROGRAMACIÓN */
+
+.prog-contenedor {
+    max-width: 850px;
+    margin: 25px auto;
+}
+
+.prog-card {
+    background: #fff;
+    border: 1px solid var(--ent-border);
+    border-radius: 14px;
+    padding: 28px;
+    box-shadow: var(--ent-shadow);
+}
+
+.prog-titulo {
+    color: var(--ent-primary);
+    font-size: 23px;
+    font-weight: 700;
+    margin-bottom: 6px;
+}
+
+.prog-descripcion {
+    color: var(--ent-secondary);
+    margin-bottom: 25px;
+}
+
+.prog-grid {
+    display: grid;
+    grid-template-columns: repeat(2,minmax(0,1fr));
+    gap: 18px;
+}
+
+.prog-campo {
+    margin-bottom: 18px;
+}
+
+.prog-campo label {
+    display: block;
+    font-weight: 600;
+    color: #334155;
+    margin-bottom: 7px;
+}
+
+.prog-campo input,
+.prog-campo select {
+    width: 100%;
+    padding: 11px 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    box-sizing: border-box;
+}
+
+.prog-dias {
+    display: grid;
+    grid-template-columns: repeat(4,minmax(0,1fr));
+    gap: 10px;
+    margin-top: 10px;
+}
+
+.prog-dia {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    background: #f3f7fb;
+    border: 1px solid var(--ent-border);
+    padding: 10px;
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+.prog-dia input {
+    width: auto;
+    accent-color: var(--ent-primary);
+}
+
+.prog-ayuda {
+    color: var(--ent-secondary);
+    font-size: 13px;
+    margin-top: 6px;
+}
+
+.prog-acciones {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 25px;
+    flex-wrap: wrap;
+}
+
+/* TABLETS */
+
+@media(max-width:900px) {
+    .ent-resumen {
+        grid-template-columns: repeat(2,minmax(0,1fr));
+    }
+}
+
+/* TELEFONOS */
+
+@media(max-width:600px) {
+    .container.mt-4 {
+        padding-left: 12px;
+        padding-right: 12px;
+    }
+
+    .container.mt-4 h2 {
+        font-size: 22px;
+    }
+
+    .container.mt-4 .card-body {
+        padding: 16px;
+    }
+
+    .container.mt-4 .d-flex.justify-content-between {
+        align-items: flex-start !important;
+        flex-direction: column;
+        gap: 12px;
+    }
+
+    .container.mt-4 .btn {
+        margin-bottom: 4px;
+    }
+
+    .ent-resumen {
+        grid-template-columns: repeat(2,minmax(0,1fr));
+        gap: 9px;
+    }
+
+    .ent-dato {
+        padding: 11px;
+    }
+
+    .ent-dato strong {
+        font-size: 18px;
+    }
+
+    .container.mt-4 .table thead th,
+    .container.mt-4 .table tbody td {
+        font-size: 12px;
+        padding: 10px 8px;
+    }
+
+    .ent-form-acciones,
+    .ent-acciones {
+        flex-direction: column;
+    }
+
+    .ent-form-acciones .btn,
+    .ent-acciones .btn {
+        width: 100%;
+    }
+
+    .prog-grid {
+        grid-template-columns: 1fr;
+        gap: 0;
+    }
+
+    .prog-dias {
+        grid-template-columns: repeat(2,minmax(0,1fr));
+    }
+
+    .prog-card {
+        padding: 18px;
+    }
+}

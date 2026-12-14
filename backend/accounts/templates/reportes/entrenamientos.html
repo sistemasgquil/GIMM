@@ -1,0 +1,162 @@
+{% extends 'base.html' %}
+
+{% block title %}Reporte de entrenamientos - GIMM{% endblock %}
+
+{% block content %}
+<style>
+    .reporte-container { padding: 20px; }
+    .reporte-header { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:20px; }
+    .filtros, .sesion-card { background:#fff; border-radius:12px; padding:20px; margin-bottom:20px; box-shadow:0 2px 8px rgba(0,0,0,.07); }
+    .filtros-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:15px; align-items:end; }
+    .filtros label { display:block; font-weight:600; margin-bottom:6px; }
+    .filtros input, .filtros select { width:100%; padding:9px; border:1px solid #ddd; border-radius:7px; }
+    .acciones { display:flex; gap:8px; flex-wrap:wrap; }
+    .btn-reporte { border:0; border-radius:7px; padding:10px 15px; cursor:pointer; color:white; text-decoration:none; display:inline-block; }
+    .btn-filtrar { background:#2563eb; }
+    .btn-pdf { background:#dc2626; }
+    .btn-excel { background:#15803d; }
+    .resumen { display:grid; grid-template-columns:repeat(auto-fit,minmax(135px,1fr)); gap:12px; margin-bottom:20px; }
+    .indicador { background:#fff; padding:16px; border-radius:10px; box-shadow:0 2px 7px rgba(0,0,0,.06); }
+    .indicador span { display:block; color:#64748b; font-size:13px; }
+    .indicador strong { display:block; font-size:25px; margin-top:5px; color:#1e293b; }
+    .sesion-card h3 { margin:0 0 8px; color:#1e293b; }
+    .sesion-meta { color:#64748b; font-size:14px; margin-bottom:14px; }
+    .estado { display:inline-block; padding:4px 9px; border-radius:20px; font-size:12px; font-weight:700; }
+    .PROGRAMADO { background:#dbeafe; color:#1d4ed8; }
+    .REALIZADO { background:#dcfce7; color:#166534; }
+    .CANCELADO { background:#fee2e2; color:#b91c1c; }
+    .tabla-responsive { overflow-x:auto; }
+    table { width:100%; border-collapse:collapse; font-size:14px; }
+    th, td { padding:10px; border-bottom:1px solid #e5e7eb; text-align:left; }
+    th { background:#f1f5f9; color:#334155; }
+    .sin-datos { text-align:center; padding:30px; color:#64748b; background:#fff; border-radius:10px; }
+    @media print {
+        .no-print, nav, header, aside { display:none !important; }
+        .reporte-container { padding:0; }
+        .sesion-card, .indicador { box-shadow:none; border:1px solid #ddd; break-inside:avoid; }
+        body { background:white !important; }
+    }
+</style>
+
+<div class="reporte-container">
+    <div class="reporte-header">
+        <div>
+            <h2>Reporte de entrenamientos</h2>
+            <p>Resumen de sesiones, socios inscritos y control de asistencia.</p>
+        </div>
+    </div>
+
+    <form method="get" class="filtros no-print">
+        <div class="filtros-grid">
+            <div>
+                <label>Fecha desde</label>
+                <input type="date" name="fecha_desde" value="{{ fecha_desde }}">
+            </div>
+            <div>
+                <label>Fecha hasta</label>
+                <input type="date" name="fecha_hasta" value="{{ fecha_hasta }}">
+            </div>
+            <div>
+                <label>Entrenamiento</label>
+                <select name="entrenamiento">
+                    <option value="">Todos</option>
+                    {% for item in entrenamientos %}
+                    <option value="{{ item.id }}" {% if entrenamiento_seleccionado == item.id|stringformat:"s" %}selected{% endif %}>
+                        {{ item.nombre }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div>
+                <label>Instructor</label>
+                <select name="instructor">
+                    <option value="">Todos</option>
+                    {% for item in instructores %}
+                    <option value="{{ item.id }}" {% if instructor_seleccionado == item.id|stringformat:"s" %}selected{% endif %}>
+                        {{ item.get_full_name|default:item.username }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="acciones">
+                <button class="btn-reporte btn-filtrar" type="submit">Filtrar</button>
+                <button class="btn-reporte btn-pdf" type="submit" name="formato" value="pdf">PDF</button>
+                <button class="btn-reporte btn-excel" type="submit" name="formato" value="excel">Excel</button>
+                <a class="btn-reporte" style="background:#64748b" href="{% url 'reporte_entrenamientos' %}">Limpiar</a>
+            </div>
+        </div>
+    </form>
+
+    <div class="resumen">
+        <div class="indicador"><span>Total sesiones</span><strong>{{ total_sesiones }}</strong></div>
+        <div class="indicador"><span>Realizadas</span><strong>{{ total_realizadas }}</strong></div>
+        <div class="indicador"><span>Programadas</span><strong>{{ total_programadas }}</strong></div>
+        <div class="indicador"><span>Canceladas</span><strong>{{ total_canceladas }}</strong></div>
+        <div class="indicador"><span>Socios inscritos</span><strong>{{ total_inscritos }}</strong></div>
+        <div class="indicador"><span>Presentes</span><strong>{{ total_presentes }}</strong></div>
+        <div class="indicador"><span>Ausentes</span><strong>{{ total_ausentes }}</strong></div>
+        <div class="indicador"><span>Tardanzas</span><strong>{{ total_tardanzas }}</strong></div>
+        <div class="indicador"><span>Justificados</span><strong>{{ total_justificados }}</strong></div>
+        <div class="indicador"><span>Pendientes</span><strong>{{ total_pendientes }}</strong></div>
+    </div>
+
+    {% for fila in detalle %}
+    <div class="sesion-card">
+        <h3>{{ fila.sesion.entrenamiento.nombre }}</h3>
+        <div class="sesion-meta">
+            <strong>Fecha:</strong> {{ fila.sesion.fecha|date:"d/m/Y" }}
+            &nbsp; | &nbsp;
+            <strong>Horario:</strong> {{ fila.sesion.hora_inicio|time:"H:i" }} - {{ fila.sesion.hora_fin|time:"H:i" }}
+            &nbsp; | &nbsp;
+            <strong>Instructor:</strong>
+            {% if fila.sesion.entrenamiento.instructor %}
+                {{ fila.sesion.entrenamiento.instructor.get_full_name|default:fila.sesion.entrenamiento.instructor.username }}
+            {% else %}
+                Sin instructor
+            {% endif %}
+            &nbsp; | &nbsp;
+            <strong>Estado:</strong>
+            <span class="estado {{ fila.sesion.estado }}">{{ fila.sesion.get_estado_display }}</span>
+        </div>
+
+        <div class="resumen">
+            <div class="indicador"><span>Inscritos</span><strong>{{ fila.inscritos }}</strong></div>
+            <div class="indicador"><span>Presentes</span><strong>{{ fila.presentes }}</strong></div>
+            <div class="indicador"><span>Ausentes</span><strong>{{ fila.ausentes }}</strong></div>
+            <div class="indicador"><span>Tardanzas</span><strong>{{ fila.tardanzas }}</strong></div>
+            <div class="indicador"><span>Justificados</span><strong>{{ fila.justificados }}</strong></div>
+            <div class="indicador"><span>Pendientes</span><strong>{{ fila.pendientes }}</strong></div>
+        </div>
+
+        <div class="tabla-responsive">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Socio</th>
+                        <th>Cédula</th>
+                        <th>Asistencia</th>
+                        <th>Observación</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for socio in fila.socios %}
+                    <tr>
+                        <td>{{ socio.nombre }}</td>
+                        <td>{{ socio.cedula }}</td>
+                        <td>{{ socio.estado }}</td>
+                        <td>{{ socio.observacion|default:"-" }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="4">No hay socios inscritos en esta sesión.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {% empty %}
+    <div class="sin-datos">
+        No existen sesiones de entrenamiento para los filtros seleccionados.
+    </div>
+    {% endfor %}
+</div>
+{% endblock %}

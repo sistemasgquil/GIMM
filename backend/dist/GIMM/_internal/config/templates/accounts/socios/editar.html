@@ -1,98 +1,398 @@
-
 {% extends 'base.html' %}
 
 {% block title %}
 Editar Socio - GIMM
 {% endblock %}
 
+{% block extra_css %}
 
-{% block content %}
+<style>
 
-<h1>Editar Socio</h1>
+/* ==========================================
+   REGION 1: CONTENEDOR PRINCIPAL
+========================================== */
 
-<form method="POST">
+.editar-socio-container {
+    max-width: 850px;
+    margin: 30px auto;
+    padding: 30px;
+    background: #ffffff;
+    border-radius: 14px;
+    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.08);
+    box-sizing: border-box;
+}
 
-    {% csrf_token %}
+/* ==========================================
+   REGION 2: ENCABEZADO
+========================================== */
 
-    <p>
-        <label>Nombres:</label><br>
+.editar-socio-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 30px;
+    padding-bottom: 20px;
+    border-bottom: 1px solid #e5e7eb;
+}
 
-        <input
-            type="text"
-            name="nombres"
-            value="{{ socio.nombres }}"
-            required
-        >
-    </p>
+.editar-socio-header h1 {
+    margin: 0;
+    color: #1e293b;
+    font-size: 27px;
+    font-weight: 700;
+}
 
+.editar-socio-header p {
+    margin: 8px 0 0;
+    color: #64748b;
+    font-size: 14px;
+}
 
-    <p>
-        <label>Apellidos:</label><br>
+.editar-socio-icon {
+    width: 48px;
+    height: 48px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #e8f0ff;
+    color: #2563eb;
+    border-radius: 12px;
+    font-size: 27px;
+}
 
-        <input
-            type="text"
-            name="apellidos"
-            value="{{ socio.apellidos }}"
-            required
-        >
-    </p>
+/* ==========================================
+   REGION 3: ESTRUCTURA DEL FORMULARIO
+========================================== */
 
+.editar-socio-form {
+    width: 100%;
+}
 
-    <p>
-        <label>Cédula:</label><br>
+.form-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 22px;
+}
 
-        <input
-            type="text"
-            name="cedula"
-            value="{{ socio.cedula }}"
-            required
-        >
-    </p>
+.form-group {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
 
+.form-group-full {
+    grid-column: 1 / -1;
+}
 
-    <p>
-        <label>Teléfono:</label><br>
+/* ==========================================
+   REGION 4: ETIQUETAS Y CAMPOS
+========================================== */
 
-        <input
-            type="text"
-            name="telefono"
-            value="{{ socio.telefono }}"
-        >
-    </p>
+.form-group label {
+    margin-bottom: 8px;
+    color: #334155;
+    font-size: 14px;
+    font-weight: 600;
+}
 
+.form-group label span {
+    color: #dc2626;
+}
 
-    <p>
-        <label>Email:</label><br>
+.form-group input {
+    width: 100%;
+    height: 45px;
+    padding: 0 13px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    background: #ffffff;
+    color: #1e293b;
+    font-size: 14px;
+    outline: none;
+    box-sizing: border-box;
+    transition: border-color 0.2s, box-shadow 0.2s;
+}
 
-        <input
-            type="email"
-            name="email"
-            value="{{ socio.email }}"
-        >
-    </p>
+.form-group input:focus {
+    border-color: #2563eb;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
 
+.form-group input::placeholder {
+    color: #94a3b8;
+}
 
-    <p>
-        <label>Fecha de nacimiento:</label><br>
+/* ==========================================
+   REGION 5: INFORMACION ADICIONAL
+========================================== */
 
-        <input
-            type="date"
-            name="fecha_nacimiento"
-            value="{{ socio.fecha_nacimiento|date:'Y-m-d' }}"
-        >
-    </p>
+.form-required {
+    margin-top: 22px;
+    color: #64748b;
+    font-size: 12px;
+}
 
+/* ==========================================
+   REGION 6: BOTONES DE ACCION
+========================================== */
 
-    <button type="submit">
-        Guardar cambios
-    </button>
+.form-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 12px;
+    margin-top: 25px;
+    padding-top: 20px;
+    border-top: 1px solid #e5e7eb;
+}
 
+.btn-guardar,
+.btn-cancelar {
+    min-width: 145px;
+    height: 43px;
+    padding: 0 20px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+    box-sizing: border-box;
+    transition: background 0.2s, transform 0.2s;
+}
 
-    <a href="{% url 'lista_socios' %}">
-        Cancelar
-    </a>
+.btn-guardar {
+    border: none;
+    background: #2563eb;
+    color: #ffffff;
+}
 
-</form>
+.btn-guardar:hover {
+    background: #1d4ed8;
+    transform: translateY(-1px);
+}
+
+.btn-cancelar {
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    color: #475569;
+}
+
+.btn-cancelar:hover {
+    background: #f1f5f9;
+}
+
+/* ==========================================
+   REGION 7: DISEÑO RESPONSIVE
+========================================== */
+
+@media (max-width: 650px) {
+
+    .editar-socio-container {
+        margin: 15px;
+        padding: 20px;
+    }
+
+    .editar-socio-header h1 {
+        font-size: 23px;
+    }
+
+    .form-grid {
+        grid-template-columns: 1fr;
+        gap: 17px;
+    }
+
+    .form-group-full {
+        grid-column: auto;
+    }
+
+    .form-actions {
+        flex-direction: column-reverse;
+    }
+
+    .btn-guardar,
+    .btn-cancelar {
+        width: 100%;
+    }
+
+}
+
+</style>
 
 {% endblock %}
 
+
+{% block content %}
+
+<!-- ==========================================
+     REGION 8: CONTENIDO DEL FORMULARIO
+========================================== -->
+
+<div class="editar-socio-container">
+
+    <div class="editar-socio-header">
+
+        <div>
+            <h1>Editar socio</h1>
+            <p>Actualiza la información personal del socio registrado.</p>
+        </div>
+
+        <span class="editar-socio-icon">✎</span>
+
+    </div>
+
+
+    <!-- FORMULARIO -->
+
+    <form method="POST" class="editar-socio-form">
+
+        {% csrf_token %}
+
+        <div class="form-grid">
+
+            <!-- NOMBRES -->
+
+            <div class="form-group">
+
+                <label for="nombres">
+                    Nombres <span>*</span>
+                </label>
+
+                <input
+                    type="text"
+                    id="nombres"
+                    name="nombres"
+                    value="{{ socio.nombres }}"
+                    placeholder="Ingrese los nombres"
+                    required
+                >
+
+            </div>
+
+
+            <!-- APELLIDOS -->
+
+            <div class="form-group">
+
+                <label for="apellidos">
+                    Apellidos <span>*</span>
+                </label>
+
+                <input
+                    type="text"
+                    id="apellidos"
+                    name="apellidos"
+                    value="{{ socio.apellidos }}"
+                    placeholder="Ingrese los apellidos"
+                    required
+                >
+
+            </div>
+
+
+            <!-- CEDULA -->
+
+            <div class="form-group">
+
+                <label for="cedula">
+                    Cédula <span>*</span>
+                </label>
+
+                <input
+                    type="text"
+                    id="cedula"
+                    name="cedula"
+                    value="{{ socio.cedula }}"
+                    maxlength="10"
+                    placeholder="Ingrese la cédula"
+                    required
+                >
+
+            </div>
+
+
+            <!-- TELEFONO -->
+
+            <div class="form-group">
+
+                <label for="telefono">
+                    Teléfono
+                </label>
+
+                <input
+                    type="text"
+                    id="telefono"
+                    name="telefono"
+                    value="{{ socio.telefono }}"
+                    placeholder="Ingrese el teléfono"
+                >
+
+            </div>
+
+
+            <!-- EMAIL -->
+
+            <div class="form-group form-group-full">
+
+                <label for="email">
+                    Correo electrónico
+                </label>
+
+                <input
+                    type="email"
+                    id="email"
+                    name="email"
+                    value="{{ socio.email }}"
+                    placeholder="ejemplo@correo.com"
+                >
+
+            </div>
+
+
+            <!-- FECHA DE NACIMIENTO -->
+
+            <div class="form-group">
+
+                <label for="fecha_nacimiento">
+                    Fecha de nacimiento
+                </label>
+
+                <input
+                    type="date"
+                    id="fecha_nacimiento"
+                    name="fecha_nacimiento"
+                    value="{{ socio.fecha_nacimiento|date:'Y-m-d' }}"
+                >
+
+            </div>
+
+        </div>
+
+
+        <!-- INFORMACION -->
+
+        <div class="form-required">
+            * Campos obligatorios
+        </div>
+
+
+        <!-- BOTONES -->
+
+        <div class="form-actions">
+
+            <a href="{% url 'lista_socios' %}" class="btn-cancelar">
+                Cancelar
+            </a>
+
+            <button type="submit" class="btn-guardar">
+                Guardar cambios
+            </button>
+
+        </div>
+
+    </form>
+
+</div>
+
+{% endblock %}

@@ -1,135 +1,185 @@
 <!DOCTYPE html>
+
 <html lang="es">
 
-<head>
-    <meta charset="UTF-8">
-    <title>GIMM - Iniciar sesión</title>
+<head>     <meta charset="UTF-8">     <meta name="viewport" content="width=device-width, initial-scale=1.0">     <title>GIMM - Iniciar sesión\</title>
 
-    <style>
-        body {
-            font-family: Arial, sans-serif;
-            background: #f2f2f2;
+<style>
+    body {
+        font-family: Arial, sans-serif;
+        background: linear-gradient(135deg, #172554, #334155);
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        min-height: 100vh;
+        margin: 0;
+    }
 
-            display: flex;
-            justify-content: center;
-            align-items: center;
+    .login-container {
+        width: 350px;
+        max-width: calc(100% - 60px);
+        background: white;
+        padding: 30px;
+        border-radius: 12px;
+        box-shadow: 0 8px 25px rgba(0, 0, 0, 0.3);
+    }
 
-            height: 100vh;
-            margin: 0;
-        }
+    h1 {
+        text-align: center;
+        margin-bottom: 10px;
+        color: #172554;
+        font-size: 34px;
+        letter-spacing: 3px;
+    }
 
-        .login-container {
-            width: 350px;
-            background: white;
+    .subtitulo {
+        text-align: center;
+        color: #666;
+        margin-bottom: 25px;
+        font-size: 14px;
+    }
 
-            padding: 30px;
+    label {
+        display: block;
+        margin-bottom: 5px;
+        color: #333;
+    }
 
-            border-radius: 10px;
+    input {
+        width: 100%;
+        padding: 10px;
+        margin-bottom: 15px;
+        box-sizing: border-box;
+        border: 1px solid #ccc;
+        border-radius: 5px;
+    }
 
-            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
-        }
+    input:focus {
+        outline: none;
+        border-color: #2563eb;
+        box-shadow: 0 0 4px rgba(37, 99, 235, 0.3);
+    }
 
-        h1 {
-            text-align: center;
-            margin-bottom: 10px;
-        }
+    button {
+        width: 100%;
+        padding: 11px;
+        background: #172554;
+        color: white;
+        border: none;
+        border-radius: 5px;
+        cursor: pointer;
+        font-size: 15px;
+        transition: background 0.3s, transform 0.2s;
+    }
 
-        .subtitulo {
-            text-align: center;
-            color: #666;
-            margin-bottom: 25px;
-        }
+    button:hover {
+        background: #2563eb;
+        transform: translateY(-2px);
+    }
 
-        label {
-            display: block;
-            margin-bottom: 5px;
-        }
+    .error {
+        color: red;
+        text-align: center;
+        margin-bottom: 15px;
+    }
 
-        input {
-            width: 100%;
-            padding: 10px;
+    .firma {
+        margin-top: 25px;
+        padding-top: 18px;
+        border-top: 1px solid #e5e7eb;
+        text-align: center;
+    }
 
-            margin-bottom: 15px;
+    .firma-nombre {
+        color: #172554;
+        font-size: 15px;
+        font-weight: bold;
+        letter-spacing: 0.5px;
+    }
 
-            box-sizing: border-box;
-        }
+    .firma-contacto {
+        color: #64748b;
+        font-size: 12px;
+        margin-top: 6px;
+    }
 
-        button {
-            width: 100%;
+    .firma-pie {
+        color: #94a3b8;
+        font-size: 10px;
+        margin-top: 10px;
+    }
+</style>
 
-            padding: 11px;
 
-            background: #333;
-            color: white;
-
-            border: none;
-            border-radius: 5px;
-
-            cursor: pointer;
-        }
-
-        button:hover {
-            background: #555;
-        }
-
-        .error {
-            color: red;
-            text-align: center;
-            margin-bottom: 15px;
-        }
-    </style>
 </head>
 
 <body>
 
-    <div class="login-container">
+<div class="login-container">
 
-        <h1>GIMM</h1>
+    <h1>GIMM</h1>
 
-        <div class="subtitulo">
-            Sistema de Gestión de Gimnasio
-        </div>
-
-        {% if error %}
-            <div class="error">
-                {{ error }}
-            </div>
-        {% endif %}
-
-        <form method="POST">
-
-            {% csrf_token %}
-
-            <label for="username">
-                Usuario
-            </label>
-
-            <input
-                type="text"
-                id="username"
-                name="username"
-                required
-            >
-
-            <label for="password">
-                Contraseña
-            </label>
-
-            <input
-                type="password"
-                id="password"
-                name="password"
-                required
-            >
-
-            <button type="submit">
-                Iniciar sesión
-            </button>
-
-        </form>
-
+    <div class="subtitulo">
+        Sistema de Gestión de Gimnasio
     </div>
 
-</body>
+    {% if error %}
+        <div class="error">
+            {{ error }}
+        </div>
+    {% endif %}
 
+    <form method="POST">
+
+        {% csrf_token %}
+
+        <label for="username">Usuario</label>
+
+        <input
+            type="text"
+            id="username"
+            name="username"
+            required
+        >
+
+        <label for="password">Contraseña</label>
+
+        <input
+            type="password"
+            id="password"
+            name="password"
+            required
+        >
+
+        <button type="submit">
+            Iniciar sesión
+        </button>
+
+    </form>
+
+    <div class="firma">
+        <div class="firma-nombre">
+            Andres C.
+        </div>
+
+        <div class="firma-contacto">
+        <div class="firma-contacto">
+            <a href="https://wa.me/593964074430?text=Bienvenido%20al%20sistema%20de%20GIMM%2C%20con%20quien%20tengo%20el%20gusto%2C%20por%20favor%20indiqueme%20su%20requerimiento%2C%20para%20poderle%20ayudar."
+            target="_blank"
+            rel="noopener noreferrer"
+            style="color: #16a34a; text-decoration: none; font-weight: bold;">
+                ☎ 0964074430 EC · WhatsApp
+            </a>
+        </div>
+        </div>
+
+        <div class="firma-pie">
+            GIMM · Sistema de Gestión
+        </div>
+    </div>
+
+</div>
+
+
+</body>
 </html>

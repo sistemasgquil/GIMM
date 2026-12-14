@@ -1,0 +1,94 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'accounts/css/entrenamientos.css' %}">
+{% endblock %}
+
+
+{% block title %}Nuevo entrenamiento | GIMM{% endblock %}
+
+{% block content %}
+
+<div class="container mt-4">
+
+    <h2 class="mb-4">Registrar entrenamiento</h2>
+
+    <div class="card shadow-sm">
+        <div class="card-body">
+
+            <form method="POST">
+                {% csrf_token %}
+
+                <div class="mb-3">
+                    <label class="form-label">Nombre del entrenamiento</label>
+
+                    <input
+                        type="text"
+                        name="nombre"
+                        class="form-control"
+                        required
+                        maxlength="150"
+                        placeholder="Ej. Musculación, Spinning, Funcional"
+                    >
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">Descripción</label>
+
+                    <textarea
+                        name="descripcion"
+                        class="form-control"
+                        rows="3"
+                        placeholder="Descripción del entrenamiento"
+                    ></textarea>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">Instructor</label>
+
+                    <select name="instructor" class="form-select">
+                        <option value="">Sin instructor asignado</option>
+
+                        {% for instructor in instructores %}
+                            <option value="{{ instructor.id }}">
+                                {{ instructor.get_full_name|default:instructor.username }}
+                            </option>
+                        {% endfor %}
+
+                    </select>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">Capacidad máxima</label>
+
+                    <input
+                        type="number"
+                        name="capacidad"
+                        class="form-control"
+                        min="0"
+                        value="0"
+                        required
+                    >
+
+                    <small class="text-muted">
+                        Coloca 0 si no deseas establecer un límite de participantes.
+                    </small>
+                </div>
+
+                <button type="submit" class="btn btn-primary">
+                    Guardar entrenamiento
+                </button>
+
+                <a href="{% url 'lista_entrenamientos' %}" class="btn btn-secondary">
+                    Cancelar
+                </a>
+
+            </form>
+
+        </div>
+    </div>
+
+</div>
+
+{% endblock %}

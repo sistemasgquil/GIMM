@@ -1,0 +1,268 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Programar entrenamientos{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'accounts/css/entrenamientos.css' %}">
+<style>
+    .prog-contenedor {
+        max-width: 850px;
+        margin: 25px auto;
+    }
+
+    .prog-card {
+        background: #fff;
+        border: 1px solid #e1e8f0;
+        border-radius: 14px;
+        padding: 28px;
+        box-shadow: 0 5px 18px rgba(25,55,90,.08);
+    }
+
+    .prog-titulo {
+        color: #1769aa;
+        font-size: 23px;
+        font-weight: 700;
+        margin-bottom: 6px;
+    }
+
+    .prog-descripcion {
+        color: #64748b;
+        margin-bottom: 25px;
+    }
+
+    .prog-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 18px;
+    }
+
+    .prog-campo {
+        margin-bottom: 18px;
+    }
+
+    .prog-campo label {
+        display: block;
+        font-weight: 600;
+        color: #334155;
+        margin-bottom: 7px;
+    }
+
+    .prog-campo input,
+    .prog-campo select {
+        width: 100%;
+        padding: 11px 12px;
+        border: 1px solid #cbd5e1;
+        border-radius: 8px;
+        box-sizing: border-box;
+    }
+
+    .prog-dias {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 10px;
+        margin-top: 10px;
+    }
+
+    .prog-dia {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        background: #f3f7fb;
+        border: 1px solid #e1e8f0;
+        padding: 10px;
+        border-radius: 8px;
+        cursor: pointer;
+    }
+
+    .prog-dia input {
+        width: auto;
+        accent-color: #1769aa;
+    }
+
+    .prog-ayuda {
+        color: #64748b;
+        font-size: 13px;
+        margin-top: 6px;
+    }
+
+    .prog-acciones {
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+        margin-top: 25px;
+        flex-wrap: wrap;
+    }
+
+    @media(max-width:600px) {
+        .prog-grid {
+            grid-template-columns: 1fr;
+            gap: 0;
+        }
+
+        .prog-dias {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .prog-card {
+            padding: 18px;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container mt-4 prog-contenedor">
+
+    <div class="prog-card">
+
+        <div class="prog-titulo">
+            <i class="fas fa-calendar-plus"></i>
+            Programar entrenamientos
+        </div>
+
+        <div class="prog-descripcion">
+            Configura los días y horarios en los que se realizarán
+            las sesiones de entrenamiento.
+        </div>
+
+        <form method="POST">
+            {% csrf_token %}
+
+            <div class="prog-campo">
+                <label for="entrenamiento">Entrenamiento</label>
+                <select name="entrenamiento" id="entrenamiento" required>
+                    <option value="">Selecciona un entrenamiento</option>
+                    {% for entrenamiento in entrenamientos %}
+                        <option value="{{ entrenamiento.pk }}"
+                            {% if request.POST.entrenamiento == entrenamiento.pk|stringformat:"s" %}selected{% endif %}>
+                            {{ entrenamiento.nombre }}
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="prog-grid">
+
+                <div class="prog-campo">
+                    <label for="fecha_inicio">Fecha de inicio</label>
+                    <input type="date"
+                           name="fecha_inicio"
+                           id="fecha_inicio"
+                           value="{{ request.POST.fecha_inicio }}"
+                           required>
+                </div>
+
+                <div class="prog-campo">
+                    <label for="fecha_fin">Fecha de finalización</label>
+                    <input type="date"
+                           name="fecha_fin"
+                           id="fecha_fin"
+                           value="{{ request.POST.fecha_fin }}">
+                    <div class="prog-ayuda">
+                        Déjala vacía si la programación no tiene fecha de finalización.
+                    </div>
+                </div>
+
+                <div class="prog-campo">
+                    <label for="hora_inicio">Hora de inicio</label>
+                    <input type="time"
+                           name="hora_inicio"
+                           id="hora_inicio"
+                           value="{{ request.POST.hora_inicio }}"
+                           required>
+                </div>
+
+                <div class="prog-campo">
+                    <label for="hora_fin">Hora de finalización</label>
+                    <input type="time"
+                           name="hora_fin"
+                           id="hora_fin"
+                           value="{{ request.POST.hora_fin }}"
+                           required>
+                </div>
+
+                <div class="prog-campo">
+                    <label for="intervalo_semanas">Repetir cada</label>
+                    <select name="intervalo_semanas" id="intervalo_semanas">
+                        <option value="1" {% if request.POST.intervalo_semanas == "1" or not request.POST.intervalo_semanas %}selected{% endif %}>Cada semana</option>
+                        <option value="2" {% if request.POST.intervalo_semanas == "2" %}selected{% endif %}>Cada 2 semanas</option>
+                        <option value="3" {% if request.POST.intervalo_semanas == "3" %}selected{% endif %}>Cada 3 semanas</option>
+                        <option value="4" {% if request.POST.intervalo_semanas == "4" %}selected{% endif %}>Cada 4 semanas</option>
+                    </select>
+                </div>
+
+            </div>
+
+            <div class="prog-campo">
+                <label>Días de entrenamiento</label>
+                <div class="prog-ayuda">
+                    Selecciona uno o varios días de la semana.
+                </div>
+
+                <div class="prog-dias">
+                    {% for numero, nombre in dias %}
+                    <label class="prog-dia">
+                        <input type="checkbox"
+                               name="dias_semana"
+                               value="{{ numero }}"
+                               {% if request.POST.dias_semana %}
+                                   {% if numero|stringformat:"s" in request.POST.dias_semana %}checked{% endif %}
+                               {% endif %}>
+                        {{ nombre }}
+                    </label>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <div class="prog-acciones">
+                <a href="{% url 'calendario_entrenamientos' %}"
+                   class="btn btn-secondary">
+                    <i class="fas fa-arrow-left"></i>
+                    Volver al calendario
+                </a>
+
+                <button type="submit" class="btn btn-primary">
+                    <i class="fas fa-save"></i>
+                    Guardar programación
+                </button>
+            </div>
+
+        </form>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const inicio = document.getElementById('fecha_inicio');
+    const fin = document.getElementById('fecha_fin');
+
+    inicio.addEventListener('change', function () {
+        fin.min = inicio.value;
+
+        if (fin.value && fin.value < inicio.value) {
+            fin.value = '';
+        }
+    });
+
+    const formulario = document.querySelector('form');
+
+    formulario.addEventListener('submit', function (event) {
+        const diasSeleccionados = document.querySelectorAll(
+            'input[name="dias_semana"]:checked'
+        );
+
+        if (diasSeleccionados.length === 0) {
+            event.preventDefault();
+            alert('Selecciona al menos un día de entrenamiento.');
+            return;
+        }
+
+        if (fin.value && fin.value < inicio.value) {
+            event.preventDefault();
+            alert('La fecha de finalización no puede ser anterior a la fecha de inicio.');
+        }
+    });
+});
+</script>
+{% endblock %}

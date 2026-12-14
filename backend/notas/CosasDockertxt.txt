@@ -33,7 +33,6 @@ echo
 export DB_PASSWORD
 
 python manage.py shell -c "from django.db import connection; connection.ensure_connection(); print('CONEXIÓN POSTGRESQL CORRECTA')"
-cd ~/proyectos/gimm/mobile/gimm_app
 ________________________________________________________________________________________
 -------------------------------------------- GITHUB---------------------------------
 cd /home/axelm/proyectos/gimm
@@ -41,14 +40,14 @@ source .venv/bin/activate
 git status
 git branch
 git switch main
-git switch -c desarrolloAC20261202
+git switch -c desarrolloAC20261110
 git add .
 git commit -m "Desarrollo GIMM: mejoras Django y preparacion API Flutter 2026-11-10Acueva"
-git push -u origin desarrolloAC20261202                                          --20261202 Subi un reporte user y modifique cobros para el celular.
+git push -u origin desarrolloAC20261110                                          --202601110 Subi un reporte user y modifique cobros para el celular.
 -- si se que todo esta ok, puedo unir mi rama a la principal:
 git switch main
 git pull origin main
-git merge desarrolloAC20261110
+git merge desarrolloAC20261202
 git push origin main
 
 -----------------------------------------------------------------------------------------
@@ -118,8 +117,16 @@ ip de mi celular test: http://192.168.1.104:8000/login/
 
 cd ~/proyectos/gimm/mobile/gimm_app && find . -name "*.apk"
 cp build/app/outputs/flutter-apk/app-debug.apk ~/Desktop/GIMM.apk
-ruta del apk mobil:    /home/axelm/proyectos/gimm/mobile/gimm_app/build/app/outputs/flutter-apk
+
 ruta:  cd ~/proyectos/gimm/mobile/gimm_app
+compruebo si existe el .apk:  ls -lh build/app/outputs/flutter-apk/app-release.apk
+abro el .apk:  xdg-open build/app/outputs/flutter-apk/
+adb devices
+1. Compilar  Solo si no existe el archivo:
+flutter build apk --release
+
+2. Instalar o actualizar en el teléfono:
+adb install -r build/app/outputs/flutter-apk/app-release.apk
 
 ---------------------------------------------- .exe ------------------------------------------------------------------
 /home/axelm/proyectos/gimm/backend/dist/GIMM/
@@ -139,7 +146,91 @@ Importante: este es el primer empaquetado del backend. Todavía debemos adaptar 
 
 Mi siguiente paso será preparar el instalador GIMM_Setup.exe con acceso directo, almacenamiento persistente y respaldos, sin borrar los datos del usuario.
 
+------------------- ·# como encerar las bases para clte nuevo +++++++++++++++++++++++++++---------------------------
+cd ~/proyectos/gimm/backend
+sudo systemctl status docker
+sudo systemctl daemon-reload
+sudo systemctl start docker
+docker start gimm_postgres
+docker ps
+python manage.py shell
+from django.db import connection
+connection.ensure_connection()
+print("Conexión con PostgreSQL correcta")
+from django.db import transaction
+from accounts.models import Socio, Cobro, Producto, MovimientoInventario
 
-ruta del wifi: -------archivo a modificar: ---------------------
-cd ~/proyectos/gimm/mobile/gimm_pp/lib/config$ code api_config.dart
+print("Socios:", Socio.objects.count())
+print("Cobros:", Cobro.objects.count())
+print("Productos:", Producto.objects.count())
+print("Movimientos:", MovimientoInventario.objects.count())
+	
+	with transaction.atomic():
+    Cobro.objects.all().delete()
+    MovimientoInventario.objects.all().delete()
+    Socio.objects.all().delete()
+    Producto.objects.all().delete()
 
+print("Limpieza terminada correctamente")
+
+exit()
+-- crear usuarios:
+python manage.py createsuperuser
+python manage.py shell
+from django.contrib.auth.models import User
+from accounts.models import Profile
+
+u = User.objects.get(username="administrador")
+u.is_staff = True
+u.is_superuser = True
+u.is_active = True
+u.save()
+
+Profile.objects.update_or_create(
+    user=u,
+    defaults={
+        "role": "ADMIN",
+        "active": True
+    }
+)
+ -- recepción
+print("Administrador creado correctamente")
+
+Profile.objects.update_or_create(
+    user=u,
+    defaults={"role": "RECEPTION", "active": True}
+)
+-- instructor:
+Profile.objects.update_or_create(
+    user=u,
+    defaults={"role": "INSTRUCTOR", "active": True}
+)
+
++--------------------------- Como crear usuarios en el mòdulo: --------------------------------------------------------------------------+
+usuario = User.objects.create_user(
+    username='entrenador',
+    password='Entrenador123',
+    first_name='Entrenador',
+    is_active=True
+)
+
+perfil, creado = Profile.objects.get_or_create(user=usuario)
+perfil.role = 'INSTRUCTOR'
+perfil.active = True
+perfil.save()
+
+print('Entrenador creado correctamente')
+-------------------------------------------------------------------------------------------------------
+usuario = User.objects.create_user(
+    username='recepcion',
+    password='Recepcion123',
+    first_name='Recepcion',
+    is_active=True
+)
+
+perfil, creado = Profile.objects.get_or_create(user=usuario)
+perfil.role = 'RECEPTION'
+perfil.active = True
+perfil.save()
+
+print('Usuario de recepción creado correctamente')

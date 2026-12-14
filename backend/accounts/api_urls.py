@@ -11,7 +11,7 @@ from .api_views import (
     ReporteSociosAPIView,
     ReporteCobrosAPIView,
     ReporteInventariosAPIView,
-
+    ReporteEntrenamientosAPIView,
     EgresoInventarioAPIView,
 )
 
@@ -89,6 +89,11 @@ urlpatterns = [
         'inventario/movimientos/salida/',
         EgresoInventarioAPIView.as_view(),
         name='api_egreso_inventario'
+    ),
+        path(
+        'reportes/entrenamientos/',
+        ReporteEntrenamientosAPIView.as_view(),
+        name='api_reporte_entrenamientos'
     ),
 
 ]

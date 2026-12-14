@@ -7,17 +7,33 @@ from .settings import *
 # CONFIGURACIÓN GIMM ESCRITORIO
 # ==========================================
 
-# Directorio permanente de datos del usuario.
-DATA_DIR = Path(
-    os.environ.get(
-        'XDG_DATA_HOME',
-        str(Path.home() / '.local' / 'share')
-    )
-) / 'GIMM'
+# ==========================================
+# CARPETA PERMANENTE DE DATOS
+# ==========================================
+
+if os.name == 'nt':
+    # Windows: C:\Users\Usuario\AppData\Roaming\GIMM
+    DATA_DIR = Path(
+        os.environ.get(
+            'APPDATA',
+            str(Path.home() / 'AppData' / 'Roaming')
+        )
+    ) / 'GIMM'
+else:
+    # Linux: ~/.local/share/GIMM
+    DATA_DIR = Path(
+        os.environ.get(
+            'XDG_DATA_HOME',
+            str(Path.home() / '.local' / 'share')
+        )
+    ) / 'GIMM'
 
 DATA_DIR.mkdir(parents=True, exist_ok=True)
 
-# Base de datos SQLite independiente.
+# ==========================================
+# BASE DE DATOS SQLITE
+# ==========================================
+
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.sqlite3',
@@ -28,20 +44,39 @@ DATABASES = {
     }
 }
 
-# Archivos multimedia y respaldos.
+# ==========================================
+# ARCHIVOS MULTIMEDIA Y RESPALDOS
+# ==========================================
+
 MEDIA_ROOT = DATA_DIR / 'media'
 MEDIA_ROOT.mkdir(parents=True, exist_ok=True)
 
 BACKUP_DIR = DATA_DIR / 'backups'
 BACKUP_DIR.mkdir(parents=True, exist_ok=True)
 
-# Servidor local.
-DEBUG = True
+# ==========================================
+# SERVIDOR LOCAL
+# ==========================================
+
+DEBUG = False
 
 ALLOWED_HOSTS = [
     '127.0.0.1',
     'localhost',
 ]
 
-# Archivos estáticos incluidos en el paquete.
+# ==========================================
+# ARCHIVOS ESTÁTICOS
+# ==========================================
+
+STATIC_URL = '/static/'
+
 STATIC_ROOT = BASE_DIR / 'staticfiles_desktop'
+STORAGES = {
+    "default": {
+        "BACKEND": "django.core.files.storage.FileSystemStorage",
+    },
+    "staticfiles": {
+        "BACKEND": "whitenoise.storage.CompressedStaticFilesStorage",
+    },
+}
